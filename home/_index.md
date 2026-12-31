@@ -5,9 +5,9 @@ layout: hextra-home
 toc: false
 ---
 
-<div class="cs-home">
+<div class="vd-home">
 
-<div class="cs-hero">
+<div class="vd-hero">
 
 {{< hextra/hero-badge link="/verified-live/" >}}
 AWS KMS tested live&nbsp;→
@@ -17,7 +17,7 @@ AWS KMS tested live&nbsp;→
 Secrets for Convex, any key.
 {{< /hextra/hero-headline >}}
 
-<div class="cs-hero-lead">
+<div class="vd-hero-lead">
 
 {{< hextra/hero-subtitle >}}
 Store your app's secrets encrypted: **users' API keys, exchange keys a bot trades with, a provider key your backend calls with**. Each secret is encrypted with AES-256-GCM under its group's data key, and each data key is wrapped by a key that AWS KMS or your deployment's environment holds. It stores secrets your app must read back; it is not a secret manager.
@@ -25,17 +25,17 @@ Store your app's secrets encrypted: **users' API keys, exchange keys a bot trade
 
 </div>
 
-<div class="cs-install">
+<div class="vd-install">
 
 ```sh
 bun add @sayedhfatimi/convex-secrets
 ```
 
-<a class="cs-npm" href="https://www.npmjs.com/package/@sayedhfatimi/convex-secrets"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path fill="#cb3837" d="M0 0h16v16H0z"/><path fill="#fff" d="M3 3h10v10h-2.5V5.5H8V13H3z"/></svg><span>@sayedhfatimi/convex-secrets on npm</span></a>
+<a class="vd-npm" href="https://www.npmjs.com/package/@sayedhfatimi/convex-secrets"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path fill="#cb3837" d="M0 0h16v16H0z"/><path fill="#fff" d="M3 3h10v10h-2.5V5.5H8V13H3z"/></svg><span>@sayedhfatimi/convex-secrets on npm</span></a>
 
 </div>
 
-<div class="cs-ctas">
+<div class="vd-ctas">
 
 {{< hextra/hero-button text="Get started" link="/get-started/" >}}
 {{< hextra/hero-button text="Live demo" link="https://demo.convex-secrets.dev" >}}
@@ -44,13 +44,13 @@ bun add @sayedhfatimi/convex-secrets
 
 </div>
 
-<div class="cs-section">
+<div class="vd-section">
 
 {{< hextra/hero-section >}}
 What it does
 {{< /hextra/hero-section >}}
 
-<p class="cs-section-lead">One client, <code>Secrets</code>, built from the keyrings you declare in code. The component runs in Convex's default runtime, with no Node actions and no AWS SDK, on Convex Cloud and on a self-hosted backend.</p>
+<p class="vd-section-lead">One client, <code>Secrets</code>, built from the keyrings you declare in code. The component runs in Convex's default runtime, with no Node actions and no AWS SDK, on Convex Cloud and on a self-hosted backend.</p>
 
 {{< hextra/feature-grid >}}
   {{< hextra/feature-card
@@ -87,13 +87,13 @@ What it does
 
 </div>
 
-<div class="cs-section">
+<div class="vd-section">
 
 {{< hextra/hero-section >}}
 What you can build
 {{< /hextra/hero-section >}}
 
-<p class="cs-section-lead">Each page shows the code, and the docs' code blocks are type-checked copies of the example app, whose tests run every sample.</p>
+<p class="vd-section-lead">Each page shows the code, and the docs' code blocks are type-checked copies of the example app, whose tests run every sample.</p>
 
 {{< hextra/feature-grid >}}
   {{< use-case title="Your users' API keys" link="/guides/users-api-keys/" >}}
@@ -118,7 +118,7 @@ Every change and every release records an event: who it was about (tenant, group
 
 </div>
 
-<div class="cs-docs-cta">
+<div class="vd-docs-cta">
 
 {{< hextra/hero-section heading="h3" >}}
 Read the docs

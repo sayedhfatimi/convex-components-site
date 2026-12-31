@@ -7,7 +7,7 @@
    breadcrumb text) are darker in light mode (hsl 145 18% 36%, was 45%) and lighter in dark mode
    (55%, was 52%), so that text clears WCAG AA 4.5:1 on the page, hover and footer backgrounds:
    light ≥ 4.96:1, dark ≥ 4.92:1.
-   API reference (the block at the end): --cs-error is hsl(0 55% 38%) in light mode, 7.24:1 on
+   API reference (the block at the end): --vd-error is hsl(0 55% 38%) in light mode, 7.24:1 on
    --valeon-bg, and hsl(0 70% 72%) in dark mode, 6.73:1 on its dark --valeon-bg. The other text
    colours it adds on the page background: gray-600 / gray-300 types 6.32:1 / 8.37:1, gray-900 /
    gray-50 names 15.36:1 / 14.95:1, primary "required" 8.00:1 / 9.00:1, gray-500 defaults and
@@ -111,63 +111,63 @@
 /* ---- homepage (home/_index.md) and footer (layouts/_partials/custom/footer.html) ----
    Rules for the same element run from low to high specificity (Biome's noDescendingSpecificity). */
 
-.cs-home {
+.vd-home {
   width: 100%;
   max-width: 72rem;
   margin-inline: auto;
 }
-.cs-hero {
+.vd-hero {
   max-width: 48rem;
 }
-.cs-hero-lead {
+.vd-hero-lead {
   margin-top: 1rem;
 }
-.cs-install {
+.vd-install {
   margin-top: 1.5rem;
   max-width: 32rem;
 }
-.cs-install pre {
+.vd-install pre {
   overflow-x: auto;
 }
 /* Goldmark wraps the two hero buttons in one <p> */
-.cs-ctas {
+.vd-ctas {
   margin-top: 1.5rem;
 }
-.cs-ctas p {
+.vd-ctas p {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
-.cs-section {
+.vd-section {
   margin-top: 4rem;
 }
-.cs-section-lead {
+.vd-section-lead {
   margin: 0.25rem 0 1.5rem;
   max-width: 48rem;
   color: var(--hx-color-gray-600);
 }
-.cs-docs-cta {
+.vd-docs-cta {
   margin-top: 4rem;
 }
-.cs-footer {
+.vd-footer {
   padding: 2rem 0;
   font-size: 0.875rem;
 }
-.cs-footer-commits {
+.vd-footer-commits {
   font-size: 0.75rem;
 }
-.cs-footer-valeon {
+.vd-footer-valeon {
   margin-top: 0.5rem;
   font-weight: 600;
 }
 
 /* card text a step darker than the theme's gray-500, as body text */
 .hextra-feature-card p,
-.cs-docs-cta p {
+.vd-docs-cta p {
   color: var(--hx-color-gray-600);
 }
-.dark .cs-section-lead,
-.dark .cs-docs-cta p {
+.dark .vd-section-lead,
+.dark .vd-docs-cta p {
   color: var(--hx-color-gray-300);
 }
 .dark .hextra-feature-card p {
@@ -186,166 +186,166 @@
 }
 
 /* links. Use-case cards: the title is the link, so the text may hold links of its own */
-.cs-docs-cta a {
+.vd-docs-cta a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.cs-use-case h3 a {
+.vd-use-case h3 a {
   color: inherit;
   text-decoration: none;
 }
-.cs-use-case p a {
+.vd-use-case p a {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.cs-footer a:hover {
+.vd-footer a:hover {
   text-decoration: underline;
 }
-.cs-use-case h3 a:hover {
+.vd-use-case h3 a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.cs-use-case h3 a::after {
+.vd-use-case h3 a::after {
   content: " →"; /* for browsers without alt text in content */
   /* biome-ignore lint/suspicious/noDuplicateProperties: the line above is this one's fallback */
   content: " →" / "";
   color: var(--valeon-accent);
 }
-.cs-use-case:has(h3 a:hover) {
+.vd-use-case:has(h3 a:hover) {
   border-color: var(--valeon-accent);
 }
 
 /* the second call to action, outlined instead of filled (unlayered, so it beats the theme's utilities) */
-.cs-ctas p > :last-child {
+.vd-ctas p > :last-child {
   background: transparent;
   color: inherit;
   box-shadow: inset 0 0 0 1px var(--hx-color-gray-300);
 }
-.dark .cs-ctas p > :last-child {
+.dark .vd-ctas p > :last-child {
   box-shadow: inset 0 0 0 1px var(--hx-color-gray-700);
 }
-.cs-ctas p > :last-child:hover {
+.vd-ctas p > :last-child:hover {
   box-shadow: inset 0 0 0 1px var(--valeon-accent);
 }
 
 /* ---- API reference (layouts/_partials/reference/*) ----
-   Dense parameter lists. <main> carries .cs-ref; Hextra's .content div is inside it; the sidebar
-   (.cs-ref-side) is outside it. Tokens are set for both modes because the theme's gray scale
+   Dense parameter lists. <main> carries .vd-ref; Hextra's .content div is inside it; the sidebar
+   (.vd-ref-side) is outside it. Tokens are set for both modes because the theme's gray scale
    flips (gray-900 is the dark end in light mode, the light end's inverse in dark mode). */
 :root {
-  --cs-error: hsl(0 55% 38%);
-  --cs-ink: var(--hx-color-gray-900);
-  --cs-rule: var(--hx-color-gray-200);
-  --cs-type: var(--hx-color-gray-600);
-  --cs-required: hsl(
+  --vd-error: hsl(0 55% 38%);
+  --vd-ink: var(--hx-color-gray-900);
+  --vd-rule: var(--hx-color-gray-200);
+  --vd-type: var(--hx-color-gray-600);
+  --vd-required: hsl(
     var(--primary-hue) var(--primary-saturation) var(--primary-lightness)
   );
 }
 .dark {
-  --cs-error: hsl(0 70% 72%);
-  --cs-ink: var(--hx-color-gray-50);
-  --cs-rule: var(--hx-color-gray-800);
-  --cs-type: var(--hx-color-gray-300);
+  --vd-error: hsl(0 70% 72%);
+  --vd-ink: var(--hx-color-gray-50);
+  --vd-rule: var(--hx-color-gray-800);
+  --vd-type: var(--hx-color-gray-300);
 }
 
-/* sidebar: back link, title, entries (the sidebar is outside .cs-ref) */
-.cs-ref-side > .cs-ref-back a[href] {
+/* sidebar: back link, title, entries (the sidebar is outside .vd-ref) */
+.vd-ref-side > .vd-ref-back a[href] {
   font-size: 0.8125rem;
   color: var(--hx-color-gray-500);
 }
 /* the colour above beats the theme's hover class, so the hover is set here (as the entries') */
-.cs-ref-side > .cs-ref-back a[href]:hover {
-  color: var(--cs-ink);
+.vd-ref-side > .vd-ref-back a[href]:hover {
+  color: var(--vd-ink);
 }
-.cs-ref-side > li > span {
+.vd-ref-side > li > span {
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--hx-color-gray-500);
 }
-.cs-ref-entries {
+.vd-ref-entries {
   margin: 0.25rem 0 0.5rem 0.75rem;
   border-left: 1px solid var(--hx-color-gray-200);
 }
-.dark .cs-ref-entries {
+.dark .vd-ref-entries {
   border-left-color: var(--hx-color-gray-800);
 }
-.cs-ref-entry {
+.vd-ref-entry {
   display: block;
   padding: 0.25rem 0.5rem;
   font-size: 0.8125rem;
   color: var(--hx-color-gray-500);
 }
-.cs-ref-entry:hover {
-  color: var(--cs-ink);
+.vd-ref-entry:hover {
+  color: var(--vd-ink);
 }
-.cs-ref-entry:focus-visible {
-  outline: 2px solid var(--cs-required);
+.vd-ref-entry:focus-visible {
+  outline: 2px solid var(--vd-required);
   outline-offset: -2px;
   border-radius: 0.25rem;
 }
-.cs-ref-side .cs-ref-entry code {
+.vd-ref-side .vd-ref-entry code {
   padding: 0;
   border: 0;
   background: none;
   font-size: inherit;
   color: inherit;
 }
-.cs-ref-entry-sub {
+.vd-ref-entry-sub {
   padding-left: 1.25rem;
 }
 
 /* content */
-.cs-ref .content {
+.vd-ref .content {
   font-size: 0.9375rem;
   line-height: 1.6;
 }
-.cs-ref .content h1 {
+.vd-ref .content h1 {
   font-size: 1.875rem;
 }
-.cs-ref .content p {
+.vd-ref .content p {
   margin-top: 0.5rem;
 }
 
 /* entry headings: a heavy rule between entries, a lighter one between sub-entries */
-.cs-ref .content h2.cs-entry {
+.vd-ref .content h2.vd-entry {
   margin-top: 3rem;
   padding-top: 0.875rem;
   border-top: 2px solid var(--hx-color-gray-200);
   font-size: 1.25rem;
 }
-.dark .cs-ref .content h2.cs-entry {
+.dark .vd-ref .content h2.vd-entry {
   border-top-color: var(--hx-color-gray-800);
 }
-.cs-ref .content h3.cs-entry {
+.vd-ref .content h3.vd-entry {
   margin-top: 2.25rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--hx-color-gray-200);
   font-size: 1.0625rem;
 }
-.dark .cs-ref .content h3.cs-entry {
+.dark .vd-ref .content h3.vd-entry {
   border-top-color: var(--hx-color-gray-800);
 }
-.cs-ref .content .cs-entry code {
+.vd-ref .content .vd-entry code {
   padding: 0;
   border: 0;
   background: none;
   font-size: inherit;
   font-weight: 700;
-  color: var(--cs-ink);
+  color: var(--vd-ink);
 }
 
 /* the signature wraps instead of scrolling sideways */
-.cs-ref .content .cs-entry + .hextra-code-block {
+.vd-ref .content .vd-entry + .hextra-code-block {
   margin-top: 0.625rem;
 }
-.cs-ref .content .cs-entry + .hextra-code-block pre {
+.vd-ref .content .vd-entry + .hextra-code-block pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
 
-.cs-ref .content .cs-label {
+.vd-ref .content .vd-label {
   margin: 1.25rem 0 0.25rem;
   font-size: 0.6875rem;
   font-weight: 600;
@@ -353,100 +353,100 @@
   text-transform: uppercase;
   color: var(--hx-color-gray-500);
 }
-.cs-ref .content .cs-label + p {
+.vd-ref .content .vd-label + p {
   margin-top: 0;
 }
 
 /* rows */
-.cs-ref .content ul:has(> li.cs-row) {
+.vd-ref .content ul:has(> li.vd-row) {
   margin: 0.25rem 0 0;
   padding: 0;
   list-style: none;
 }
-.cs-ref .content li.cs-row {
+.vd-ref .content li.vd-row {
   margin: 0;
   padding: 0.5rem 0;
-  border-top: 1px solid var(--cs-rule);
+  border-top: 1px solid var(--vd-rule);
 }
-.cs-ref .content li.cs-row:first-child {
+.vd-ref .content li.vd-row:first-child {
   border-top: 0;
 }
 /* a plain item in a list of rows (a multi-name bullet, prose) has lost its bullet with the
    rest of the list: it gets the row's spacing and rule, so it never reads as part of the row
-   above it (--cs-rule is set for both modes) */
-.cs-ref .content ul:has(> li.cs-row) > li:not(.cs-row) {
+   above it (--vd-rule is set for both modes) */
+.vd-ref .content ul:has(> li.vd-row) > li:not(.vd-row) {
   margin: 0;
   padding: 0.5rem 0;
-  border-top: 1px solid var(--cs-rule);
+  border-top: 1px solid var(--vd-rule);
 }
-.cs-ref .content ul:has(> li.cs-row) > li:not(.cs-row):first-child {
+.vd-ref .content ul:has(> li.vd-row) > li:not(.vd-row):first-child {
   border-top: 0;
 }
-.cs-ref .content li.cs-row > ul {
+.vd-ref .content li.vd-row > ul {
   margin: 0.5rem 0 0.25rem;
   padding: 0 0.875rem;
-  border: 1px solid var(--cs-rule);
+  border: 1px solid var(--vd-rule);
   border-radius: 0.5rem;
 }
-.cs-ref .content .cs-row-head {
+.vd-ref .content .vd-row-head {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0.125rem 0.5rem;
   font-family: var(--hx-font-mono, ui-monospace, monospace);
   font-size: 0.8125rem;
-  color: var(--cs-ink);
+  color: var(--vd-ink);
 }
-.cs-ref .content .cs-row-head code {
+.vd-ref .content .vd-row-head code {
   padding: 0;
   border: 0;
   background: none;
   font-size: inherit;
   color: inherit;
 }
-.cs-ref .content .cs-name {
+.vd-ref .content .vd-name {
   font-weight: 700;
 }
-.cs-ref .content .cs-name::after {
+.vd-ref .content .vd-name::after {
   content: ":"; /* for browsers without alt text in content */
   /* biome-ignore lint/suspicious/noDuplicateProperties: the line above is this one's fallback */
   content: ":" / "";
 }
-.cs-ref .content .cs-type {
-  color: var(--cs-type);
+.vd-ref .content .vd-type {
+  color: var(--vd-type);
 }
-.cs-ref .content .cs-type a {
+.vd-ref .content .vd-type a {
   color: inherit;
   text-decoration: underline;
   text-decoration-color: var(--hx-color-gray-400);
   text-underline-offset: 2px;
 }
-.cs-ref .content .cs-type a:hover {
+.vd-ref .content .vd-type a:hover {
   text-decoration-color: currentcolor;
 }
-.cs-ref .content .cs-default {
+.vd-ref .content .vd-default {
   font-size: 0.75rem;
   color: var(--hx-color-gray-500);
 }
-.cs-ref .content .cs-qual {
+.vd-ref .content .vd-qual {
   margin-left: auto;
   font-size: 0.6875rem;
   color: var(--hx-color-gray-500);
 }
-.cs-ref .content .cs-qual.cs-required {
+.vd-ref .content .vd-qual.vd-required {
   font-weight: 600;
-  color: var(--cs-required);
+  color: var(--vd-required);
 }
 
 /* the error terms of Errors lists, in the error colour (the rest of the definition lists keep the name colour) */
-.cs-ref .content [data-label="Errors"] + ul .cs-def > .cs-row-head,
-.cs-ref .content [data-label="Errors"] + p + ul .cs-def > .cs-row-head {
+.vd-ref .content [data-label="Errors"] + ul .vd-def > .vd-row-head,
+.vd-ref .content [data-label="Errors"] + p + ul .vd-def > .vd-row-head {
   font-weight: 600;
-  color: var(--cs-error);
+  color: var(--vd-error);
 }
 
 /* npm badge under the install command */
-.cs-npm {
+.vd-npm {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
@@ -458,15 +458,15 @@
   box-shadow: inset 0 0 0 1px var(--hx-color-gray-300);
   text-decoration: none;
 }
-.dark .cs-npm {
+.dark .vd-npm {
   color: var(--hx-color-gray-400);
   box-shadow: inset 0 0 0 1px var(--hx-color-gray-700);
 }
-.cs-npm:hover {
+.vd-npm:hover {
   color: inherit;
   box-shadow: inset 0 0 0 1px var(--hx-color-gray-500);
 }
-.cs-npm svg {
+.vd-npm svg {
   flex: none;
   border-radius: 2px;
 }

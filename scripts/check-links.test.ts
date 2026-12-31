@@ -248,7 +248,7 @@ describe("build", () => {
         "https://github.com/sayedhfatimi/convex-secrets/edit/main/docs/reference/secrets.md",
       );
       expect(checks).toContain(
-        `<code class="cs-name">ctx</code><span class="cs-type">QueryCtx</span><span class="cs-qual cs-required">required</span>`,
+        `<code class="vd-name">ctx</code><span class="vd-type">QueryCtx</span><span class="vd-qual vd-required">required</span>`,
       );
       expect(checkReference(join(site, "public"))).toEqual([]);
 
@@ -451,11 +451,11 @@ describe("reference layout", () => {
       const html = pub(`reference/${name}/index.html`);
       const n = (re: RegExp) => (html.match(re) ?? []).length;
       counted[name] = {
-        entries: n(/<h[23] [^>]*class="cs-entry"/g),
-        labels: n(/<p class="cs-label"/g),
-        params: n(/<li class="cs-row">/g),
-        defs: n(/<li class="cs-row cs-def">/g),
-        defaults: n(/<span class="cs-default">/g),
+        entries: n(/<h[23] [^>]*class="vd-entry"/g),
+        labels: n(/<p class="vd-label"/g),
+        params: n(/<li class="vd-row">/g),
+        defs: n(/<li class="vd-row vd-def">/g),
+        defaults: n(/<span class="vd-default">/g),
         search: Object.keys(search[`/reference/${name}/`]?.data ?? {}).length,
       };
     }
@@ -463,7 +463,7 @@ describe("reference layout", () => {
     const labels: Record<string, number> = {};
     for (const name of Object.keys(PINNED))
       for (const [, label = ""] of pub(`reference/${name}/index.html`).matchAll(
-        /<p class="cs-label" data-label="([^"]*)"/g,
+        /<p class="vd-label" data-label="([^"]*)"/g,
       ))
         labels[label] = (labels[label] ?? 0) + 1;
     expect(labels).toEqual({
@@ -477,50 +477,50 @@ describe("reference layout", () => {
     });
 
     const secrets = pub("reference/secrets/index.html");
-    expect(secrets).toMatch(/<main id="content" class="[^"]*\bcs-ref\b/);
+    expect(secrets).toMatch(/<main id="content" class="[^"]*\bvd-ref\b/);
     // Hextra's attribute order: the search index splits pages on `<hN data-hextra-search-id="…"`
     expect(secrets).toContain(
-      `<h2 data-hextra-search-id="creategroup" class="cs-entry">`,
+      `<h2 data-hextra-search-id="creategroup" class="vd-entry">`,
     );
     // a linked type keeps its link; the <code> wrapper is dropped
     expect(secrets).toContain(
-      `<code class="cs-name">args</code><span class="cs-type"><a href="/reference/types/#secretref">SecretRef</a></span><span class="cs-qual cs-required">required</span>`,
+      `<code class="vd-name">args</code><span class="vd-type"><a href="/reference/types/#secretref">SecretRef</a></span><span class="vd-qual vd-required">required</span>`,
     );
     // a nested row under an object with a default
     expect(pub("reference/check-and-events/index.html")).toContain(
-      `<code class="cs-name">args</code><span class="cs-type">{ keyring?: KeyringName }</span><span class="cs-default">default <code>{}</code></span></span><ul>\n<li class="cs-row"><span class="cs-row-head"><code class="cs-name">keyring</code>`,
+      `<code class="vd-name">args</code><span class="vd-type">{ keyring?: KeyringName }</span><span class="vd-default">default <code>{}</code></span></span><ul>\n<li class="vd-row"><span class="vd-row-head"><code class="vd-name">keyring</code>`,
     );
     expect(secrets).toContain(
-      `<p class="cs-label" data-label="Returns">Returns</p><p><code>Promise&lt;GetResult&gt;</code>`,
+      `<p class="vd-label" data-label="Returns">Returns</p><p><code>Promise&lt;GetResult&gt;</code>`,
     );
     expect(secrets).toContain(
-      `<li class="cs-row cs-def"><span class="cs-row-head"><code>wrong_context</code>`,
+      `<li class="vd-row vd-def"><span class="vd-row-head"><code>wrong_context</code>`,
     );
     // a label with text of its own keeps it, in a paragraph after the label
     expect(pub("reference/secrets-client/index.html")).toContain(
-      `<p class="cs-label" data-label="Returns">Returns</p><p>a <code>Secrets</code>.</p>`,
+      `<p class="vd-label" data-label="Returns">Returns</p><p>a <code>Secrets</code>.</p>`,
     );
     // ...and when a list follows that text (check-and-events.md:19), the list stays after it
     expect(pub("reference/check-and-events/index.html")).toContain(
-      `<p class="cs-label" data-label="Returns">Returns</p><p><code>Promise&lt;CheckReport&gt;</code>: one report per keyring, with <code>ok</code>, the <code>steps</code> in order (each <code>{ step, ok, detail? }</code>), and per kind:</p>\n<ul>\n<li>env: <code>versions</code>`,
+      `<p class="vd-label" data-label="Returns">Returns</p><p><code>Promise&lt;CheckReport&gt;</code>: one report per keyring, with <code>ok</code>, the <code>steps</code> in order (each <code>{ step, ok, detail? }</code>), and per kind:</p>\n<ul>\n<li>env: <code>versions</code>`,
     );
 
-    // ", default X" becomes cs-default
+    // ", default X" becomes vd-default
     expect(secrets).toContain(
-      `<code class="cs-name">hint</code><span class="cs-type"><a href="/reference/types/#hintspec">HintSpec</a></span><span class="cs-default">default <code>&quot;none&quot;</code></span></span>A plain-text hint`,
+      `<code class="vd-name">hint</code><span class="vd-type"><a href="/reference/types/#hintspec">HintSpec</a></span><span class="vd-default">default <code>&quot;none&quot;</code></span></span>A plain-text hint`,
     );
     expect(pub("reference/testing/index.html")).toContain(
-      `<code class="cs-name">name</code><span class="cs-type">string</span><span class="cs-default">default <code>&quot;secrets&quot;</code></span></span>`,
+      `<code class="vd-name">name</code><span class="vd-type">string</span><span class="vd-default">default <code>&quot;secrets&quot;</code></span></span>`,
     );
 
     for (const path of ["keyrings/index.html", "get-started/index.html"]) {
       const html = pub(path);
-      for (const name of ["cs-ref", "cs-entry", "cs-label", "cs-row"])
+      for (const name of ["vd-ref", "vd-entry", "vd-label", "vd-row"])
         expect(html).not.toContain(name);
     }
 
     // the landing page keeps its lists as written: no rows
-    expect(pub("reference/index.html")).not.toContain("cs-row");
+    expect(pub("reference/index.html")).not.toContain("vd-row");
 
     // each entry's search fragment stops at its own end, never running on into the next
     // entry's name (what happens when the heading marker is missed)
@@ -539,7 +539,7 @@ describe("reference layout", () => {
 
     const md = pub("reference/secrets/index.md");
     expect(md).toContain("**Parameters:**");
-    expect(md).not.toContain(`class="cs-`); // the site's classes stay out of the markdown copy; prose may say "cs-"
+    expect(md).not.toContain(`class="vd-`); // the site's classes stay out of the markdown copy; prose may say "vd-"
   });
 
   /** The sidebar's `<ul>` whose class list has `cls`, nested lists and all. */
@@ -564,12 +564,12 @@ describe("reference layout", () => {
   test("the reference has its own sidebar; the docs sidebar links to it once (pinned convex-secrets commit)", () => {
     const secrets = pub("reference/secrets/index.html");
     const desktop = sidebarList(secrets, "hx:max-md:hidden");
-    expect(desktop).toMatch(/^<ul class="[^"]*\bcs-ref-side\b/);
+    expect(desktop).toMatch(/^<ul class="[^"]*\bvd-ref-side\b/);
     expect(desktop).toMatch(
       /href="\/get-started\/"[^>]*>\s*<span[^>]*>‹ Docs</,
     );
     expect(desktop).toContain("API reference");
-    expect(secrets).toContain("cs-ref-back");
+    expect(secrets).toContain("vd-ref-back");
     expect(desktop).toMatch(
       /href="\/reference\/"[^>]*>\s*<span[^>]*>Overview</,
     );
@@ -604,10 +604,10 @@ describe("reference layout", () => {
     expect(desktop).toMatch(
       /href="#deletegroup"[^>]*>\s*<code>deleteGroup<\/code>/,
     );
-    expect(desktop).toMatch(/<ul class="cs-ref-entries">/);
-    expect(anchor(desktop, "#creategroup")).toContain("cs-ref-entry");
+    expect(desktop).toMatch(/<ul class="vd-ref-entries">/);
+    expect(anchor(desktop, "#creategroup")).toContain("vd-ref-entry");
     // this page's entries are all level 2: no sub-entries
-    expect(desktop).not.toContain("cs-ref-entry-sub");
+    expect(desktop).not.toContain("vd-ref-entry-sub");
     expect(anchor(desktop, "/reference/secrets/")).toContain(
       "hextra-sidebar-active-item",
     );
@@ -621,21 +621,21 @@ describe("reference layout", () => {
       pub("reference/types/index.html"),
       "hx:max-md:hidden",
     );
-    expect(types.match(/class="[^"]*\bcs-ref-entry\b/g)).toHaveLength(24);
-    expect(types.match(/class="[^"]*\bcs-ref-entry-sub\b/g)).toHaveLength(24);
+    expect(types.match(/class="[^"]*\bvd-ref-entry\b/g)).toHaveLength(24);
+    expect(types.match(/class="[^"]*\bvd-ref-entry-sub\b/g)).toHaveLength(24);
     expect(types).toMatch(/href="#secretref"[^>]*>\s*<code>SecretRef<\/code>/);
     // one entry per export and option of the Secrets client
     const client = sidebarList(
       pub("reference/secrets-client/index.html"),
       "hx:max-md:hidden",
     );
-    expect(client.match(/class="[^"]*\bcs-ref-entry\b/g)).toHaveLength(7);
+    expect(client.match(/class="[^"]*\bvd-ref-entry\b/g)).toHaveLength(7);
     expect(client).toMatch(
       /href="#optionskeyrings"[^>]*>\s*<code>options\.keyrings<\/code>/,
     );
 
     const mobile = sidebarList(secrets, "hx:md:hidden");
-    expect(mobile).toMatch(/^<ul class="[^"]*\bcs-ref-side\b/);
+    expect(mobile).toMatch(/^<ul class="[^"]*\bvd-ref-side\b/);
     for (const link of [
       "/get-started/",
       "/reference/",
@@ -648,7 +648,7 @@ describe("reference layout", () => {
     );
 
     const docs = sidebarList(pub("keyrings/index.html"), "hx:max-md:hidden");
-    expect(docs).not.toContain("cs-ref-side");
+    expect(docs).not.toContain("vd-ref-side");
     expect(docs.split(`href="/reference/"`)).toHaveLength(2);
     expect(docs).not.toContain(`href="/reference/secrets/"`);
     const ref = docs.indexOf(`href="/reference/"`);
@@ -681,7 +681,7 @@ describe("reference layout", () => {
     expect(home).not.toMatch(/class="not-prose [^"]*"[^>]*>API reference/);
     // 0.1.0 is on npm: the install command links the package page, with the npm mark
     expect(home).toMatch(
-      /<a class="cs-npm" href="https:\/\/www\.npmjs\.com\/package\/@sayedhfatimi\/convex-secrets"><svg aria-hidden="true"[^>]*>.*?<\/svg><span>@sayedhfatimi\/convex-secrets on npm<\/span><\/a>/,
+      /<a class="vd-npm" href="https:\/\/www\.npmjs\.com\/package\/@sayedhfatimi\/convex-secrets"><svg aria-hidden="true"[^>]*>.*?<\/svg><span>@sayedhfatimi\/convex-secrets on npm<\/span><\/a>/,
     );
     expect(home.match(/npmjs\.com/g)).toHaveLength(1);
     // the badge claims live testing for AWS KMS only, and links the evidence
@@ -765,22 +765,22 @@ describe("reference layout", () => {
         "utf8",
       );
       expect(checks).toContain(
-        `<code class="cs-name">factor</code><span class="cs-type">number</span><span class="cs-default">default 1.5</span></span>How much to back off.`,
+        `<code class="vd-name">factor</code><span class="vd-type">number</span><span class="vd-default">default 1.5</span></span>How much to back off.`,
       );
       expect(checks).toContain(
-        `<code class="cs-name">ratio</code><span class="cs-type">number</span><span class="cs-default">default 0.25</span><span class="cs-qual">optional</span></span>The share kept.`,
+        `<code class="vd-name">ratio</code><span class="vd-type">number</span><span class="vd-default">default 0.25</span><span class="vd-qual">optional</span></span>The share kept.`,
       );
       // "Defaults to" pulls up only as a row's opening sentence, and never across a tag
       for (const name of ["ttl", "link"]) {
         const row = checks.match(
-          new RegExp(`<code class="cs-name">${name}</code>[\\s\\S]*?</li>`),
+          new RegExp(`<code class="vd-name">${name}</code>[\\s\\S]*?</li>`),
         )?.[0];
-        expect(row).toContain(`<span class="cs-qual">optional</span>`);
-        expect(row).not.toContain("cs-default");
+        expect(row).toContain(`<span class="vd-qual">optional</span>`);
+        expect(row).not.toContain("vd-default");
         expect(row).toContain("Defaults to the");
       }
       expect(checks).toContain("<li><code>mode</code> (see below</li>");
-      expect(checks).not.toContain(`<code class="cs-name">mode</code>`);
+      expect(checks).not.toContain(`<code class="vd-name">mode</code>`);
     },
     { timeout: 60_000 },
   );
@@ -817,7 +817,7 @@ describe("reference layout", () => {
         ["Page<Item & Meta>", "Page&lt;Item &amp; Meta&gt;"],
       ]) {
         const id = new RegExp(
-          `<h[23] data-hextra-search-id="([^"]+)" class="cs-entry"><code>${html}</code>`,
+          `<h[23] data-hextra-search-id="([^"]+)" class="vd-entry"><code>${html}</code>`,
         ).exec(policy)?.[1];
         expect(id).toBeDefined();
         expect(desktop).toMatch(
@@ -828,10 +828,10 @@ describe("reference layout", () => {
       expect(desktop).not.toContain("&amp;lt;");
       expect(desktop).not.toContain("&amp;amp;");
       // a level-3 entry is a sub-entry
-      const sub = /<h3 data-hextra-search-id="([^"]+)" class="cs-entry">/.exec(
+      const sub = /<h3 data-hextra-search-id="([^"]+)" class="vd-entry">/.exec(
         policy,
       )?.[1];
-      expect(anchor(desktop, `#${sub}`)).toContain("cs-ref-entry-sub");
+      expect(anchor(desktop, `#${sub}`)).toContain("vd-ref-entry-sub");
     },
     { timeout: 60_000 },
   );
@@ -1055,7 +1055,7 @@ describe("pages for AI coding assistants", () => {
         expect(head).toContain(
           `<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">`,
         );
-        const footer = html.slice(html.indexOf(`<div class="cs-footer">`));
+        const footer = html.slice(html.indexOf(`<div class="vd-footer">`));
         expect(footer).toContain(
           `For AI assistants: <a href="/llms.txt">llms.txt</a> · <a href="/llms-full.txt">llms-full.txt</a>`,
         );
