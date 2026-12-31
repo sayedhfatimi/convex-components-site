@@ -167,9 +167,12 @@ export function fixtureRepo(
   return repo;
 }
 
-/** What a site says of itself, from its hugo.toml; `title` is its homepage's. */
+/** What a site says of itself: `title` and `homepageDescription` in its homepage, the rest in its hugo.toml. */
 export type SiteWords = Partial<
-  Record<"title" | "tagline" | "description" | "beaconToken", string>
+  Record<
+    "title" | "homepageDescription" | "tagline" | "description" | "beaconToken",
+    string
+  >
 >;
 
 /** The front matter of the site's homepage. */
@@ -191,8 +194,10 @@ export function siteWords(site: string): SiteWords {
     readFileSync(join(root, "sites", site, "hugo.toml"), "utf8"),
   ) as { params: SiteWords };
   const { tagline, description, beaconToken } = params;
+  const home = homeFrontMatter(site);
   return {
-    title: homeFrontMatter(site).title,
+    title: home.title,
+    homepageDescription: home.description,
     tagline,
     description,
     beaconToken,

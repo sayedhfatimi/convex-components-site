@@ -39,7 +39,15 @@ function sharedWords(sites: Record<string, SiteWords>): string[] {
   const names = Object.keys(sites);
   return names.flatMap((a, i) =>
     names.slice(i + 1).flatMap((b) =>
-      (["title", "tagline", "description", "beaconToken"] as const)
+      (
+        [
+          "title",
+          "homepageDescription",
+          "tagline",
+          "description",
+          "beaconToken",
+        ] as const
+      )
         .filter((key) => {
           const value = sites[a][key]?.trim();
           return value && value === sites[b][key]?.trim();
@@ -393,6 +401,7 @@ describe("the command", () => {
 describe("the sites' own words", () => {
   const words = (site: string): SiteWords => ({
     title: `${site}: title`,
+    homepageDescription: `${site} homepage`,
     tagline: `${site} tagline`,
     description: `${site} description`,
     beaconToken: `${site} token`,
@@ -407,6 +416,7 @@ describe("the sites' own words", () => {
         b: { ...words("b"), beaconToken: a.beaconToken },
         c: { ...words("c"), title: a.title, tagline: ` ${a.tagline}` },
         d: { ...words("d"), title: a.title, description: a.description },
+        e: { ...words("e"), homepageDescription: a.homepageDescription },
       }),
     ).toEqual([
       "a and b have the same beaconToken",
@@ -414,11 +424,12 @@ describe("the sites' own words", () => {
       "a and c have the same tagline",
       "a and d have the same title",
       "a and d have the same description",
+      "a and e have the same homepageDescription",
       "c and d have the same title",
     ]);
   });
 
-  test("no two sites share a title, tagline, description or beacon token", () => {
+  test("no two sites share a title, tagline, beacon token or either description", () => {
     expect(
       sharedWords(
         Object.fromEntries(listSites().map((site) => [site, siteWords(site)])),
