@@ -144,7 +144,7 @@ jobs:
       - name: Check the API reference layout
         run: bun scripts/check-reference.ts public
 
-      # before the site's tests, which may rebuild public/
+      # reads public/, the build above; needs no credentials
       - name: Check the Worker config (dry run)
         run: bunx wrangler deploy --dry-run --name "$SITE-site"
 
