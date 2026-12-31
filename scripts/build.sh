@@ -10,6 +10,8 @@
 #            The rest of the build (footer, GitHub links) sees the short name (v<version>).
 #   REPO     where to clone from (default: GitHub; a local path works for local builds)
 #   HUGO     hugo binary (default: .bin/hugo, else hugo on PATH)
+#   HUGO_CF_BEACON    `on` adds the analytics beacon, with the site's `beaconToken` (production
+#            only); the build fails when the site has none
 #   PREVIEW_BASE_URL  only for preview builds: the address the preview is served at. It becomes
 #            Hugo's baseURL (canonical and link-preview URLs, llms.txt, the markdown copies), and
 #            public/_headers gets an `X-Robots-Tag: noindex` rule for every path.

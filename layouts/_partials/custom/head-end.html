@@ -1,6 +1,6 @@
 {{- /* Added to every page's <head>, after Hextra's own tags. Hextra already writes the description,
-       canonical link, Open Graph and Twitter tags; the preview image is `params.images` in
-       hugo.toml. This adds what they leave out (the image's alt text is the site's title and
+       canonical link, Open Graph and Twitter tags; the preview image is `params.images`, which
+       build.sh sets. This adds what they leave out (the image's alt text is the site's title and
        `params.tagline`), and the analytics beacon. */ -}}
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f2f8f4" />
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#161d19" />
@@ -11,9 +11,14 @@
 {{- /* The docs for AI assistants (layouts/home.llms.txt). AI browsers open only addresses they have
        seen, so every page names it; the footer links both files too. */}}
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
-{{- /* Cloudflare Web Analytics: no cookies, so no consent banner. Only when the deploy sets the token;
-       the snippet as the dashboard gives it. No integrity=: Cloudflare says SRI can't be applied
-       safely, because beacon.min.js isn't version-pinned and changes. */ -}}
-{{- with getenv "HUGO_CF_BEACON_TOKEN" }}
+{{- /* Cloudflare Web Analytics: no cookies, so no consent banner. Only when the deploy sets
+       HUGO_CF_BEACON=on, with the site's own token; without a token the build fails, so analytics
+       can't stop unnoticed. The snippet is as the dashboard gives it. No integrity=: Cloudflare says
+       SRI can't be applied safely, because beacon.min.js isn't version-pinned and changes. */ -}}
+{{- if eq (getenv "HUGO_CF_BEACON") "on" }}
+{{- with site.Params.beaconToken }}
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "{{ . }}"}'></script>
+{{- else }}
+{{- errorf "HUGO_CF_BEACON is on, but sites/%s/hugo.toml has no params.beaconToken" site.Title }}
+{{- end }}
 {{- end }}

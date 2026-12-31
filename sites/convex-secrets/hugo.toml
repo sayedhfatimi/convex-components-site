@@ -4,5 +4,7 @@
   # after the title in the link preview image's alt text
   tagline = "Secrets for Convex, any key."
   description = "Secrets for Convex, any key. A Convex component that stores encrypted secrets with envelope encryption, using an environment key or AWS KMS."
+  # Cloudflare Web Analytics; not a secret, it is in the live pages' HTML
+  beaconToken = "d5abfaba221a49f1838bd9ebd911cbd4"
   [params.navbar.logo]
     width = 162 # the lockup is 486.31×96, shown 32 high

@@ -110,6 +110,7 @@ describe("check-links", () => {
 
 /** the made-up component every engine test builds */
 const SITE = "convex-example";
+const BEACON_TOKEN = "t0ken";
 const SHARED_FILES = [
   "hugo.toml",
   "layouts",
@@ -140,6 +141,7 @@ function siteFolder(name: string): Record<string, string> {
     [`sites/${name}/hugo.toml`]: `[params]
   tagline = "Examples for Convex."
   description = "Examples for Convex, any shape. A component made up for these tests."
+  beaconToken = "${BEACON_TOKEN}"
   [params.navbar.logo]
     width = 123
 `,
@@ -183,7 +185,7 @@ function runBuild(site: string, env: Env) {
       REF: undefined,
       REPO: undefined,
       PREVIEW_BASE_URL: undefined,
-      HUGO_CF_BEACON_TOKEN: undefined,
+      HUGO_CF_BEACON: undefined,
       ...env,
     },
   });
@@ -1047,29 +1049,56 @@ describe("descriptions", () => {
 });
 
 describe("analytics", () => {
+  const beacons = (html: string) =>
+    html.match(/<script[^>]*cloudflareinsights[^>]*>/g) ?? [];
+
   test(
-    "the Cloudflare beacon is on the page only when HUGO_CF_BEACON_TOKEN is set, without integrity=",
+    "the Cloudflare beacon is on every page, once, with the site's token, only when HUGO_CF_BEACON is on",
     () => {
-      const repo = fixtureRepo({
-        "docs/grants.md": "# Grants\n",
-      });
-      const { code, out, site } = build({
-        REF: "main",
-        REPO: repo,
-        HUGO_CF_BEACON_TOKEN: "t0ken",
-      });
-      expect(out).not.toContain("ERROR");
-      expect(code).toBe(0);
-      const grants = readFileSync(
-        join(site, "public/grants/index.html"),
-        "utf8",
-      );
-      expect(grants).toContain(
-        `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "t0ken"}'></script>`,
-      );
-      const beacon = grants.match(/<script[^>]*cloudflareinsights[^>]*>/g);
-      expect(beacon).toHaveLength(1);
-      expect(beacon?.[0]).not.toContain("integrity=");
+      const repo = fixtureRepo({ "docs/grants.md": "# Grants\n" });
+      const site = checkout();
+      for (const HUGO_CF_BEACON of [undefined, "", "off", "on"]) {
+        const { code, out, pub } = runBuild(site, {
+          REF: "main",
+          REPO: repo,
+          HUGO_CF_BEACON,
+        });
+        expect(out).not.toContain("ERROR");
+        expect(code).toBe(0);
+        for (const path of ["index.html", "grants/index.html"]) {
+          const html = pub(path);
+          if (HUGO_CF_BEACON === "on") {
+            expect(html).toContain(
+              `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "${BEACON_TOKEN}"}'></script>`,
+            );
+            expect(beacons(html)).toHaveLength(1);
+            expect(beacons(html)[0]).not.toContain("integrity=");
+          } else {
+            expect(html).not.toContain("cloudflareinsights");
+            expect(html).not.toContain(BEACON_TOKEN);
+          }
+        }
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "HUGO_CF_BEACON=on fails the build when the site has no token; without the switch it builds",
+    () => {
+      const repo = fixtureRepo({ "docs/grants.md": "# Grants\n" });
+      const config = siteFolder(SITE)[`sites/${SITE}/hugo.toml`] ?? "";
+      const without = config.replace(/^ *beaconToken = .*\n/m, "");
+      expect(without).not.toBe(config);
+      for (const text of [without, config.replace(`"${BEACON_TOKEN}"`, `""`)]) {
+        const site = checkout({ [`sites/${SITE}/hugo.toml`]: text });
+        const env = { REF: "main", REPO: repo };
+        const on = runBuild(site, { ...env, HUGO_CF_BEACON: "on" });
+        expect(on.code).not.toBe(0);
+        expect(on.out).toContain("beaconToken");
+        expect(on.out).toContain(`sites/${SITE}/hugo.toml`);
+        expect(runBuild(site, env).code).toBe(0);
+      }
     },
     { timeout: 60_000 },
   );
@@ -1633,8 +1662,9 @@ describe("settings", () => {
   const toml = (path: string) =>
     Bun.TOML.parse(readFileSync(join(root, path), "utf8"));
 
-  test("each site's hugo.toml holds its own values; the shared one holds none of them, no name and no menu", () => {
+  test("each site's hugo.toml holds its four values; the shared one holds none of them, no name and no menu", () => {
     const own = [
+      "params.beaconToken",
       "params.description",
       "params.navbar.logo.width",
       "params.tagline",
