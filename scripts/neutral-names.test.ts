@@ -12,7 +12,7 @@ const SHARED = ["layouts", "assets", "scripts", "static"];
 
 const NAME = /convex-(email|access|objects|fleet|secrets)/i;
 /** a prefix at the start of a name (`docs-cta` holds no `cs-`), also after a regex's `\b` */
-const PREFIX = /(?:\b|\\b)(ce|ca|co|fl|cs)-(?:[a-z]|["'`])/;
+const PREFIX = /(?:\b|\\b)(ce|ca|co|fl|cs)-/;
 
 /** files that still name convex-secrets */
 const EXEMPT = [
@@ -54,6 +54,9 @@ test("the patterns find names and prefixes, and leave other text alone", () => {
     "var(--fl-ink)",
     String.raw`/\bca-ref\b/`,
     `startsWith("co-")`,
+    "`--fl-${name}`",
+    String.raw`/\bca-(row|def)/`,
+    `class="cs-{{ .kind }}"`,
   ])
     expect([text, hits(text)]).toEqual([text, true]);
   for (const text of [
