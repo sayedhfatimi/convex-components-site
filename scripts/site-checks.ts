@@ -115,10 +115,10 @@ function names(text: string, site: string): boolean {
   );
 }
 
-/** Each line of the site's homepage and text for agents that names one of `others`. */
+/** Each line of the site's settings, homepage and text for agents that names one of `others`. */
 function namesOf(site: string, others: string[]): string[] {
   const dir = join(root, "sites", site);
-  return ["agents.md", "home/_index.md"].flatMap((file) =>
+  return ["hugo.toml", "agents.md", "home/_index.md"].flatMap((file) =>
     readFileSync(join(dir, file), "utf8")
       .split("\n")
       .flatMap((text, i) =>
@@ -318,12 +318,15 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       },
     );
 
-    check("the homepage and the text for agents name no other site", () => {
-      const others = listSites(root).filter(
-        (name) => name !== site && !mentioned.has(name),
-      );
-      expect(namesOf(site, others)).toEqual([]);
-    });
+    check(
+      "the settings, the homepage and the text for agents name no other site",
+      () => {
+        const others = listSites(root).filter(
+          (name) => name !== site && !mentioned.has(name),
+        );
+        expect(namesOf(site, others)).toEqual([]);
+      },
+    );
 
     check("the homepage links the live demo once, in a new tab", () => {
       const home = homepage();

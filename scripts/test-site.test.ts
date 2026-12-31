@@ -223,7 +223,8 @@ const CHECK = {
   summary: "llms.txt opens with the site's own description",
   head: "the homepage's title, description and preview image are the site's own",
   line: "the headline, the title, the link preview and llms.txt carry the line in the site's test",
-  names: "the homepage and the text for agents name no other site",
+  names:
+    "the settings, the homepage and the text for agents name no other site",
   demo: "the homepage links the live demo once, in a new tab",
   npm: "the homepage links the npm package once, with the npm mark",
   agents:
@@ -417,6 +418,17 @@ const CASES: Case[] = [
       "home/_index.md:15: convex-other",
       "home/_index.md:16: convex-other",
     ],
+  },
+  {
+    name: "a sibling's name in the site's own description",
+    edit: {
+      [config]: swap(
+        "made up for these tests.",
+        "made up for these tests, like convex-other.",
+      ),
+    },
+    fails: [CHECK.names],
+    says: ["hugo.toml:3: convex-other"],
   },
   {
     name: "a sibling named on purpose",

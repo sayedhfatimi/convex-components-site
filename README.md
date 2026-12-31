@@ -114,7 +114,7 @@ siteChecks("convex-<name>", ({ line }) => {
 });
 ```
 
-The line, full stop included, is the homepage's headline and the site's `tagline`. The `description` in `hugo.toml` starts with it, and the homepage's `title` is `convex-<name>: ` and the line without its full stop. The homepage and `agents.md` may name another site only if the test file allows it with `mentions("convex-<other>")`.
+The line, full stop included, is the homepage's headline and the site's `tagline`. The `description` in `hugo.toml` starts with it, and the homepage's `title` is `convex-<name>: ` and the line without its full stop. The homepage, `agents.md` and `hugo.toml` may name another site only if the test file allows it with `mentions("convex-<other>")`.
 
 No two sites may share a title, a tagline, either description or a beacon token; a test compares them, so a value left over from the copy is caught.
 
@@ -302,6 +302,6 @@ Each change carries a `site:` marker. [`hextra-copies.test.ts`](scripts/hextra-c
 | [`scripts/site-checks.ts`](scripts/site-checks.ts) | The checks every site's tests run. |
 | [`scripts/check-links.ts`](scripts/check-links.ts), [`scripts/check-reference.ts`](scripts/check-reference.ts) | The two checks on a built site. |
 | `scripts/*.test.ts` | The engine's tests. They build a made-up component, `convex-example`, in a temporary folder. `check-links.test.ts` covers the build scripts and `resolve-version.sh` as well as the link check. |
-| [`scripts/neutral-names.test.ts`](scripts/neutral-names.test.ts) | Fails when a shared file names a component. |
+| [`scripts/neutral-names.test.ts`](scripts/neutral-names.test.ts) | Fails when a shared file names a component, or when a shared file or one in `sites/` uses a class prefix from before the sites shared one (`ce-`, `ca-`, `co-`, `fl-`, `cs-`). |
 | [`scripts/workflows.test.ts`](scripts/workflows.test.ts) | Checks the workflows and runs their shell steps: every wrangler call names its Worker, and only `deploy-site.yml` deploys. |
 | `scripts/test-helpers.ts` | What the tests build with. |
