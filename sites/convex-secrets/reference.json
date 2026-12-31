@@ -1,0 +1,85 @@
+{
+  "commit": "44c3d0e1fe3174be6b77206f5683769d72d0976b",
+  "pages": {
+    "secrets-client": {
+      "entries": 7,
+      "labels": 10,
+      "params": 7,
+      "defs": 2,
+      "defaults": 1,
+      "search": 8
+    },
+    "mounting": {
+      "entries": 2,
+      "labels": 3,
+      "params": 0,
+      "defs": 0,
+      "defaults": 0,
+      "search": 3
+    },
+    "secrets": {
+      "entries": 7,
+      "labels": 32,
+      "params": 28,
+      "defs": 11,
+      "defaults": 1,
+      "search": 8
+    },
+    "release": {
+      "entries": 2,
+      "labels": 11,
+      "params": 9,
+      "defs": 4,
+      "defaults": 0,
+      "search": 3
+    },
+    "rotation": {
+      "entries": 4,
+      "labels": 20,
+      "params": 15,
+      "defs": 5,
+      "defaults": 0,
+      "search": 5
+    },
+    "check-and-events": {
+      "entries": 3,
+      "labels": 16,
+      "params": 12,
+      "defs": 3,
+      "defaults": 3,
+      "search": 4
+    },
+    "hooks": {
+      "entries": 6,
+      "labels": 9,
+      "params": 8,
+      "defs": 2,
+      "defaults": 0,
+      "search": 7
+    },
+    "envelope": {
+      "entries": 4,
+      "labels": 11,
+      "params": 8,
+      "defs": 5,
+      "defaults": 0,
+      "search": 5
+    },
+    "types": {
+      "entries": 24,
+      "labels": 2,
+      "params": 4,
+      "defs": 0,
+      "defaults": 0,
+      "search": 32
+    },
+    "testing": {
+      "entries": 9,
+      "labels": 10,
+      "params": 7,
+      "defs": 0,
+      "defaults": 3,
+      "search": 10
+    }
+  }
+}
