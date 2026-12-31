@@ -1,0 +1,86 @@
+# Works out which sites to deploy (scripts/sites.ts) and calls deploy-site.yml once for each, side by
+# side: one site's failure stops no other. Started by:
+#   - schedule, every 15 minutes: every listed site; deploy-site.yml skips one that is already current;
+#   - pushes to main: the listed sites the push touched (sites/<site>/), or every listed site when it
+#     touched anything else or can't be compared with the commit before it;
+#   - by hand: the one site named, listed or not, or "all" for every listed site.
+# The listed sites are those in the repository variable AUTO_DEPLOY_SITES, separated by spaces. A
+# name there that is no folder in sites/ gives a warning, and the others still deploy.
+# Secrets: CLOUDFLARE_API_TOKEN, in the environment cloudflare-production (main only). Variables:
+# CLOUDFLARE_ACCOUNT_ID, AUTO_DEPLOY_SITES. List a site only once its domain serves its Worker:
+# before that its version.txt never matches, so every scheduled run would redeploy it. GitHub
+# disables scheduled workflows in a public repo after 60 days without repository activity;
+# re-enable it in Actions.
+name: deploy
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      site:
+        description: a folder in sites/ (listed or not), or "all" for every site in AUTO_DEPLOY_SITES
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# No concurrency here or on the calling job: see the group in deploy-site.yml.
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      sites: ${{ steps.list.outputs.sites }}
+    steps:
+      # full history: a push is compared with the commit before it, and without that commit every
+      # listed site would deploy
+      - name: Check out the site
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+
+      # a refused request (an unknown site by hand) exits 1 and fails the run
+      - name: List the sites to deploy
+        id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          SITE_INPUT: ${{ inputs.site }}
+          AUTO_DEPLOY_SITES: ${{ vars.AUTO_DEPLOY_SITES }}
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          sites=$(bun scripts/sites.ts deploy)
+          echo "sites=$sites" | tee -a "$GITHUB_OUTPUT"
+          if [ "$sites" = "[]" ]; then
+            {
+              echo "### No site to deploy"
+              echo "The repository variable \`AUTO_DEPLOY_SITES\` lists no site, or this push touched none of the listed ones."
+              echo "To deploy one that isn't listed, run this workflow by hand with its name."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "### Sites in this run: $(jq -r 'join(", ")' <<<"$sites")" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  site:
+    needs: list
+    # GitHub rejects an empty matrix
+    if: needs.list.outputs.sites != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        site: ${{ fromJSON(needs.list.outputs.sites) }}
+    uses: ./.github/workflows/deploy-site.yml
+    with:
+      site: ${{ matrix.site }}
+    # the token is the environment's, which only the called job can name; it still has to be passed
+    secrets: inherit
