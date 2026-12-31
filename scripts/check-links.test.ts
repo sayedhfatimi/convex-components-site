@@ -1508,6 +1508,132 @@ describe("SITE", () => {
   );
 });
 
+describe("a build that fails", () => {
+  const PAGE = { "docs/grants.md": "# Grants\n\nA grant lends a role.\n" };
+  const CONFIG = `sites/${SITE}/hugo.toml`;
+
+  test(
+    "leaves no public/ behind, whether it is refused, stops half way or fails in Hugo",
+    () => {
+      const repo = fixtureRepo(PAGE);
+      const ok = { REF: "main", REPO: repo };
+      const site = checkout();
+      const failures: Record<string, Env> = {
+        "no SITE": { ...ok, SITE: undefined },
+        "a mistyped SITE": { ...ok, SITE: "convex-exmaple" },
+        "no REF": { REPO: repo },
+        "an empty REF": { ...ok, REF: "" },
+        "a refused REF": { ...ok, REF: "main:main" },
+        "a bad PREVIEW_BASE_URL": { ...ok, PREVIEW_BASE_URL: "http://x/" },
+        "a missing ref": { ...ok, REF: "refs/tags/v0.0.1" },
+        "no Hugo": { ...ok, HUGO: "/nonexistent/hugo" },
+      };
+      for (const [name, env] of Object.entries(failures)) {
+        write(site, { "public/index.html": "the last build's\n" });
+        const { code } = runBuild(site, env);
+        expect([name, code === 0]).toEqual([name, false]);
+        expect([name, existsSync(join(site, "public"))]).toEqual([name, false]);
+      }
+
+      // Hugo writes most of the site before it reports an error in a template
+      write(site, { "layouts/robots.txt": '{{ errorf "planted" }}\n' });
+      const { code, out } = runBuild(site, ok);
+      expect(code).not.toBe(0);
+      expect(out).toContain("planted");
+      expect(existsSync(join(site, "public"))).toBe(false);
+    },
+    { timeout: 60_000 },
+  );
+
+  test("a site without its hugo.toml is refused before any fetch", () => {
+    const site = checkout();
+    rmSync(join(site, CONFIG));
+    const { code, out } = runBuild(site, { REF: "main", REPO: "/nonexistent" });
+    expect(code).toBe(1);
+    expect(out).toBe(`error: ${CONFIG} does not exist\n`);
+  });
+
+  test(
+    "a missing or empty tagline or description fails, naming the site's file",
+    () => {
+      const repo = fixtureRepo(PAGE);
+      const config = siteFolder(SITE)[CONFIG] ?? "";
+      for (const key of ["tagline", "description"]) {
+        const line = new RegExp(`^ *${key} = .*\\n`, "m");
+        for (const instead of ["", `  ${key} = ""\n`, `  ${key} = " "\n`]) {
+          const text = config.replace(line, instead);
+          expect(text).not.toBe(config);
+          const { code, out } = build(
+            { REF: "main", REPO: repo },
+            { [CONFIG]: text },
+          );
+          expect([key, instead, code === 0]).toEqual([key, instead, false]);
+          expect(out).toContain(`${CONFIG} has no params.${key}`);
+        }
+      }
+    },
+    { timeout: 60_000 },
+  );
+
+  test("a package.json that is missing or has no version fails, naming it", () => {
+    for (const text of [
+      undefined,
+      "{}",
+      `{ "version": "" }`,
+      `{ "version": null }`,
+      `{ "version": 1 }`,
+      "not json",
+    ]) {
+      const repo = fixtureRepo(PAGE);
+      if (text === undefined) git(repo, "rm", "--quiet", "package.json");
+      else write(repo, { "package.json": text });
+      git(repo, "add", ".");
+      git(repo, "commit", "--quiet", "-m", "no version");
+      const { code, out } = build({ REF: "main", REPO: repo });
+      expect([text, code]).toEqual([text, 1]);
+      expect(out).toContain("error: package.json at main has no version");
+    }
+  });
+
+  test("a nav entry without a title or a numeric weight fails, naming the file and the page", () => {
+    const good = { title: "Grants", weight: 1 };
+    for (const entry of [
+      {},
+      { weight: 1 },
+      { title: "Grants" },
+      { ...good, title: 5 },
+      { ...good, title: "" },
+      { ...good, weight: "1" },
+      null,
+      "Grants",
+    ]) {
+      const nav = JSON.stringify({ "ok.md": good, "grants.md": entry });
+      for (const [file, repoFiles, siteFiles] of [
+        ["docs/nav.json", { "docs/nav.json": nav }, {}],
+        [`sites/${SITE}/nav.json`, {}, { [`sites/${SITE}/nav.json`]: nav }],
+      ] as const) {
+        const { code, out } = build(
+          { REF: "main", REPO: fixtureRepo({ ...PAGE, ...repoFiles }) },
+          siteFiles,
+        );
+        expect([entry, code]).toEqual([entry, 1]);
+        expect(out).toEndWith(
+          `error: ${file}: each page needs a title (text) and a weight (a number):\n  grants.md\n`,
+        );
+      }
+    }
+  });
+
+  test("a nav.json that is not one JSON object fails, naming it", () => {
+    for (const text of ["not json", "[]", ""]) {
+      const repo = fixtureRepo({ ...PAGE, "docs/nav.json": text });
+      const { code, out } = build({ REF: "main", REPO: repo });
+      expect([text, code]).toEqual([text, 1]);
+      expect(out).toContain("error: docs/nav.json is not a JSON object");
+    }
+  });
+});
+
 describe("nav.json", () => {
   const PAGE = { "docs/grants.md": "# Grants\n\nA grant lends a role.\n" };
 

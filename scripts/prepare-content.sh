@@ -5,7 +5,8 @@
 #                       repoPath} from nav.json, keyed by the path under docs/, and description
 #                       from the page's first paragraph (see description). nav.json is
 #                       docs/nav.json when src/ has it, else sites/$SITE/nav.json. A page missing
-#                       from it fails the build; a nav entry without a file is skipped.
+#                       from it fails the build, and so does an entry without a title or a
+#                       numeric weight; a nav entry without a file is skipped.
 #                       Lines that are only an HTML comment are dropped (see strip_comments).
 #   content/_index.md   the homepage, from sites/$SITE/home/_index.md
 #   content/changelog/  CHANGELOG.md, titled by its first `# heading`
@@ -13,7 +14,8 @@
 #   static/brand/       docs/brand/ (logos, icon, link previews)
 #   assets/brand/       icon-512.png again, for Hugo to resize into the favicons
 #   data/build.json     { ref, version (package.json at the ref), commit, siteCommit (this repo's
-#                       HEAD, "unknown" outside a git checkout of it), builtAt (UTC date) }
+#                       HEAD, "unknown" outside a git checkout of it), builtAt (UTC date) }.
+#                       A ref without a version in its package.json fails the build.
 # Everything above is removed first, so nothing of the last build, or of another site, is left.
 #   SITE  the site: a folder in sites/ (required)
 #   REF   the ref src/ was cloned at (required)
@@ -30,6 +32,21 @@ nav=src/docs/nav.json
 [ -f "$nav" ] || nav="sites/$SITE/nav.json"
 if ! [ -f "$nav" ]; then
   echo "error: no nav.json: neither docs/nav.json at $REF nor $nav exists" >&2
+  exit 1
+fi
+if ! jq -es 'length == 1 and (.[0] | type == "object")' "$nav" >/dev/null; then
+  echo "error: ${nav#src/} is not a JSON object" >&2
+  exit 1
+fi
+bad=$(jq -r 'to_entries[] | select(.value | type == "object"
+    and (.title | type == "string" and . != "") and (.weight | type == "number") | not)
+  | "  \(.key)"' "$nav")
+if [ -n "$bad" ]; then
+  printf 'error: %s: each page needs a title (text) and a weight (a number):\n%s\n' "${nav#src/}" "$bad" >&2
+  exit 1
+fi
+if ! version=$(jq -er '.version | strings | select(. != "")' src/package.json); then
+  echo "error: package.json at $REF has no version" >&2
   exit 1
 fi
 
@@ -122,7 +139,7 @@ site_commit=unknown
 if [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ]; then
   site_commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 fi
-jq -n --arg ref "$REF" --arg version "$(jq -r .version src/package.json)" \
+jq -n --arg ref "$REF" --arg version "$version" \
   --arg commit "$(git -C src rev-parse HEAD)" --arg siteCommit "$site_commit" \
   --arg builtAt "$(date -u +%F)" \
   '{ref: $ref, version: $version, commit: $commit, siteCommit: $siteCommit, builtAt: $builtAt}' > data/build.json

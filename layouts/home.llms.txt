@@ -2,7 +2,14 @@
        first sentence of its description, grouped by section in nav.json order (page weights).
        The homepage is a marketing page of shortcodes, so it is not listed; its description is the
        summary. The paragraph for agents is the site's own (sites/<site>/agents.md, copied to
-       generated/ by prepare-content.sh), with {base} standing for the site's address. */ -}}
+       generated/ by prepare-content.sh), with {base} standing for the site's address.
+       A site without a tagline or a description fails here: other templates would print nothing or
+       `<no value>` in their place. */ -}}
+{{- range slice "tagline" "description" -}}
+  {{- if not (index site.Params . | default "" | strings.TrimSpace) -}}
+    {{- errorf "sites/%s/hugo.toml has no params.%s" site.Title . -}}
+  {{- end -}}
+{{- end -}}
 # {{ site.Title }}
 
 > {{ site.Params.description }}

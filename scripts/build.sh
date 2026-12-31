@@ -16,8 +16,13 @@
 #            Hugo's baseURL (canonical and link-preview URLs, llms.txt, the markdown copies), and
 #            public/_headers gets an `X-Robots-Tag: noindex` rule for every path.
 # Always writes public/version.txt: the version in package.json at the ref, bare (0.1.0).
+# A build that is refused or fails leaves no public/ behind.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# before anything can exit, site.sh included, so a failure never leaves a site that looks built
+built=
+trap '[ -n "$built" ] || rm -rf public' EXIT
+rm -rf public
 . scripts/site.sh
 : "${REF:?set REF to refs/tags/v<version>, or a branch or tag of the component}"
 HUGO="${HUGO:-$( [ -x .bin/hugo ] && echo .bin/hugo || echo hugo )}"
@@ -32,8 +37,13 @@ if [ -n "$PREVIEW_BASE_URL" ] && ! [[ "$PREVIEW_BASE_URL" =~ ^https://[A-Za-z0-9
   echo "error: PREVIEW_BASE_URL must look like https://host/ (with the trailing slash)" >&2
   exit 1
 fi
+# Hugo takes a config file that doesn't exist for an empty one.
+if ! [ -f "sites/$SITE/hugo.toml" ]; then
+  echo "error: sites/$SITE/hugo.toml does not exist" >&2
+  exit 1
+fi
 
-rm -rf public src
+rm -rf src
 # A shallow fetch of the one ref; `git clone --branch <annotated tag>` warns. A full ref
 # (refs/tags/…) matches only itself on the remote.
 git init --quiet src
@@ -100,4 +110,5 @@ if [ -n "$PREVIEW_BASE_URL" ]; then
   # a preview must never be indexed; the header covers every file type, unlike a <meta> tag
   printf '\n# preview build: never indexed\n/*\n  X-Robots-Tag: noindex\n' >> public/_headers
 fi
+built=1
 echo "built public/ from $SITE $REF${PREVIEW_BASE_URL:+ (preview at $PREVIEW_BASE_URL)}"
