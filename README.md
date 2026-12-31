@@ -1,78 +1,274 @@
-# convex-secrets.dev (Hugo + Hextra)
+# convex-components-site
 
-The docs site for [convex-secrets](https://github.com/sayedhfatimi/convex-secrets): Secrets for Convex, any key. This repo holds only the site. Every page but the homepage is written in the convex-secrets repo (`docs/`, `CHANGELOG.md`) and copied in at build time from one ref, a tag in production. Pages stay plain, GitHub-readable markdown there; titles, sidebar order and edit links come from `nav.json` here.
+The docs sites of the `convex-*` components: [convex-email.dev](https://convex-email.dev), [convex-access.dev](https://convex-access.dev), [convex-objects.dev](https://convex-objects.dev), [convex-fleet.dev](https://convex-fleet.dev) and [convex-secrets.dev](https://convex-secrets.dev). One engine (Hugo with the Hextra theme) builds them all, and each is served by its own Cloudflare Worker.
 
-Hugo **v0.171.0** (extended) lives in `.bin/` (not committed), installed by `scripts/install-hugo.sh` from the official GitHub release and checked against the SHA-256 pinned there. The **Hextra** theme is pinned at **v0.13.0** (copied into `themes/hextra/`, unmodified). It ships precompiled CSS, so no Node, npm or Dart Sass is needed. Dev tooling is bun **1.4.5** (the version CI sets up), wrangler **4.171.0** and Biome **2.6.9**.
+The docs themselves are not here. They are plain markdown in each component's repo (`docs/` and `CHANGELOG.md`), copied in at build time from one ref: in production, the tag of the version npm serves as `latest`. This repo holds the engine and, for each site, a small folder in [`sites/`](sites): its homepage, its settings and its tests.
 
-This site mirrors convex-fleet-site at `94b57a4` (itself convex-objects-site `498e028`, convex-access-site `c398fb7` and convex-email-site `a987cc9`), renamed for convex-secrets; a fix in any of them ports here by hand.
+## A site is its folder name
 
-Until convex-secrets 0.1.0 is on npm, production stays inert: `resolve-version.sh` exits 3 ("not on npm yet": a 404, the `0.0.0-stage` holding version, or the hand-published placeholder `0.0.0` while there is no `v*` tag), CI builds convex-secrets' `PRE_RELEASE_REF` (`main`) instead, and `deploy.yml` deploys nothing. Between the `v0.1.0` tag and npm's approval of 0.1.0, while `latest` is still the placeholder `0.0.0`, `resolve-version.sh` exits 1 instead, by design: CI and `deploy.yml` fail and nothing is deployed (scheduled runs stop before that check unless `AUTO_DEPLOY` is `true`). Once `v0.1.0` is tagged and is npm's `latest`, CI and `deploy.yml` build that tag.
+Each folder in `sites/` is one site, and nothing else lists them. Every other name follows from the folder's, so there is nowhere to configure them. For `sites/convex-email`:
+
+| What | Name |
+|---|---|
+| Component's repo | `https://github.com/sayedhfatimi/convex-email` |
+| npm package | `@sayedhfatimi/convex-email` |
+| Address | `https://convex-email.dev` |
+| Demo | `https://demo.convex-email.dev` |
+| Worker | `convex-email-site` |
+| Preview | `https://docs-convex-email-site.sayedhfatimi.workers.dev/` |
+| Brand files, in the component's `docs/brand/` | `convex-email.svg`, `convex-email.on-dark.svg`, `convex-email-og-light.png` |
+
+## Build a site locally
+
+You need bun, git, jq, curl and, for the preview, Python 3. CI uses bun 1.4.5. `scripts/install-hugo.sh` installs the pinned Hugo for Linux on x86-64; on another system, install Hugo extended 0.171.0 yourself and have it on your `PATH`.
+
+```bash
+bun install --frozen-lockfile    # Biome and wrangler
+scripts/install-hugo.sh          # Hugo, into .bin/
+
+export SITE=convex-email         # any folder in sites/
+REF="refs/tags/$(scripts/resolve-version.sh)" scripts/build.sh    # what production would deploy now
+python3 -m http.server 4177 --bind 127.0.0.1 --directory public   # http://127.0.0.1:4177
+```
+
+The site is in `public/`, which holds one site at a time: the next build replaces it, and a build that fails leaves none. The Python server shows whichever site was built last, and `.claude/launch.json` starts the same one.
+
+`REF` can be any branch, tag or full commit of the component. `REPO` builds from a local checkout instead of GitHub: only what is committed there, and its path must be absolute.
+
+```bash
+REF=main scripts/build.sh                                                  # unreleased docs
+REPO="$PWD/../convex-email" REF=refs/tags/v0.2.0 scripts/build.sh          # from a checkout beside this one
+```
+
+To work on the layouts or the CSS, build once and then run Hugo's own server, which reloads as you edit. A plain `hugo server` fails, because the settings are split over three files. Keep `--renderToMemory`: without it Hugo overwrites `public/` with a development build. Changes in `sites/` and in the docs need a new build.
+
+```bash
+.bin/hugo server --renderToMemory --config "hugo.toml,sites/$SITE/hugo.toml,generated/hugo.toml"   # http://localhost:1313
+```
+
+Check what you built, and run the tests:
+
+```bash
+bun scripts/check-links.ts public                             # every internal link and #fragment resolves
+bun scripts/check-reference.ts public                         # the API reference has its layout
+bunx wrangler deploy --dry-run --name "$SITE-site"            # the Worker config is valid; needs no login
+scripts/test-site.sh "$SITE"                                  # this site's tests, on its pinned commit
+bun run check                                                 # Biome and the engine's tests; before every commit
+```
+
+## How a build works
+
+[`scripts/build.sh`](scripts/build.sh) fetches the ref into `src/`. [`scripts/prepare-content.sh`](scripts/prepare-content.sh) then fills Hugo's inputs from it and from the site's folder. Hugo runs with three config files, later ones winning:
+
+1. `hugo.toml`: what every site shares. It names no component and has no menu.
+2. `sites/<site>/hugo.toml`: the site's own words, logo width and analytics token.
+3. `generated/hugo.toml`: written by `build.sh` from the site's name and the built docs (address, title, logos, link preview, menu). "Guides" is in the menu only when the docs have a `guides/` folder.
+
+Page titles and sidebar order come from `nav.json`: the component's `docs/nav.json` when the built ref has one, otherwise `sites/<site>/nav.json`. A page missing from it fails the build. An entry whose page doesn't exist at that ref is skipped, so a page can be listed before it is released.
+
+`content/`, `generated/`, `src/`, `public/`, `static/brand/`, `assets/brand/` and `data/build.json` are all written by the build and ignored by git. Never edit them.
+
+## Add a component
+
+The component's repo must be public and hold:
+
+- `package.json` with a `version`, and `CHANGELOG.md`;
+- `docs/get-started/README.md` and `docs/reference/README.md`, which the menu links, and the reference pages as `docs/reference/<page>.md`. `docs/README.md` is GitHub's index and is not published;
+- `docs/brand/` with the three files in the table above and `icon-512.png`, which becomes the favicons;
+- `docs/nav.json`: an entry for each page, keyed by its path under `docs/`. Keep the top-level pages together by weight, with no folder's pages between them, and below 1000, where the changelog is. Otherwise `llms.txt` gets two Docs groups and a test fails.
+
+  ```json
+  {
+    "get-started/README.md": { "title": "Get started", "weight": 10 },
+    "limits.md": { "title": "Limits", "weight": 20 },
+    "reference/README.md": { "title": "API reference", "weight": 100 },
+    "reference/client.md": { "title": "Client", "weight": 110 }
+  }
+  ```
+
+The API reference gets its layout from how it is written: a heading that is only a code name (`` ## `send` ``) is an entry, `**Parameters:**` on its own line is a label, and `` - `to` (string), required. The address. `` is a row. [`reference/content.html`](layouts/_partials/reference/content.html) has the exact forms.
+
+### 1. The site's folder
+
+Create `sites/convex-<name>/`, most easily as a copy of another site's folder. Its files:
+
+| File | What goes in it |
+|---|---|
+| `hugo.toml` | Exactly four values: `tagline`, `description`, `beaconToken` and the logo's `width` when it is 32 high. The beacon token is the one Cloudflare Web Analytics gives for the new domain; it isn't secret, since it ends up in every page. |
+| `home/_index.md` | The homepage. Its `title` starts with `convex-<name>: `. It links the demo once, with a "Live demo" button, and the npm package once, in the `vd-npm` link under the install command. |
+| `agents.md` | The paragraph for coding agents in `llms.txt`. Write the site's address as `{base}`, so that a preview links to itself. It must name the package in backticks and give an example page as `for example {base}reference/<page>/index.md`. |
+| `nav.json` | Only when the component has no `docs/nav.json`. |
+| `reference.json` | The pinned commit and what its reference pages hold: see step 2. |
+| `site.test.ts` | One call to `siteChecks`, below, which runs the checks every site shares. Checks that only this site needs go in its second argument, as in the other sites. |
+
+```ts
+import { siteChecks } from "../../scripts/site-checks";
+
+siteChecks("convex-<name>");
+```
+
+No two sites may share a title, tagline, description or beacon token; a test compares them, so a value left over from the copy is caught.
+
+Two files outside the folder change too: add the name to `NAME` in [`scripts/neutral-names.test.ts`](scripts/neutral-names.test.ts), which keeps component names out of the shared files, and the site to the list at the top of this README.
+
+### 2. Pin a commit in `reference.json`
+
+A site's tests build one fixed commit of its component and compare each reference page with the counts in `reference.json` (entries, labels, parameter rows, definition rows, defaults, search fragments). That is how a change to the engine that breaks the reference shows up. Build the commit, then print its counts:
+
+```bash
+export SITE=convex-<name>
+REF=<full commit> scripts/build.sh
+bun scripts/built-site.ts public
+```
+
+[`scripts/built-site.ts`](scripts/built-site.ts) prints the counts per page, which go in `reference.json` as `pages`, beside `commit` with all 40 characters. It also prints how many of each label the reference has in total, which the other sites' own tests pin in `site.test.ts`. It changes no file. Compare the counts with the built pages before you trust them: the tests only show that they stay the same.
+
+```json
+{
+  "commit": "<full commit>",
+  "pages": {
+    "client": { "entries": 3, "labels": 9, "params": 7, "defs": 2, "defaults": 1, "search": 4 }
+  }
+}
+```
+
+Then run `scripts/test-site.sh "$SITE"` and `bun run check`, and open the pull request. CI finds the new folder by itself.
+
+### 3. The first deploy
+
+1. Create the Worker `convex-<name>-site` once, by hand, logged in to Cloudflare as yourself: build the site, then `bunx wrangler deploy --name convex-<name>-site`. It has no domain yet, and [`wrangler.jsonc`](wrangler.jsonc) keeps its workers.dev address off. Previews need it to exist too.
+2. Add that Worker to the ones the deploy token covers ([below](#set-up-the-repository)).
+3. Once the pull request is merged and the component is on npm, run the deploy by hand: `gh workflow run deploy.yml -f site=convex-<name>`.
+4. In Cloudflare, attach `convex-<name>.dev` to the Worker, and check the live site.
+5. Add `convex-<name>` to `AUTO_DEPLOY_SITES`. Not before its domain serves the Worker: until then the live version never matches npm's, and every scheduled run would deploy again.
+
+### When the component is not on npm yet
+
+Everything but the production deploy works. CI builds the component's `main` and says so in a notice, locally you build with `REF=main`, and a preview takes any branch or tag. `reference.json` pins a commit on the component's `main`. A deploy run ends green with "not on npm yet" and deploys nothing.
+
+"Not on npm yet" means that npm has no such package, or only a placeholder version (`0.0.0`, or `0.0.0-stage`). Once the component's repo has a `v*` tag, a missing package or a `0.0.0` is an error instead, so between tagging the first release and npm serving it as `latest`, that site's CI and deploys can fail. [`scripts/resolve-version.sh`](scripts/resolve-version.sh) lists every case.
+
+## When a pin has to move
+
+`reference.json` doesn't have to follow releases: CI also builds the released tag. Move it, by the steps in [Pin a commit](#2-pin-a-commit-in-referencejson), when:
+
+- the homepage or `agents.md` links a page that is newer than the pinned commit: the site's tests build that commit, so "every internal link resolves" fails;
+- `sites/<site>/nav.json` is deleted because the component's release now has `docs/nav.json`: an older commit has neither, so it no longer builds.
+
+When a change to the layouts alters the counts on purpose, or the reference pages are put in another order, record them again at the same commit. In each case the change, the pin and the counts go in one commit, with the label totals in `site.test.ts` if they moved.
+
+## How a deploy happens
+
+A component's release deploys its site with nothing to do here. [`deploy.yml`](.github/workflows/deploy.yml) decides which sites a run covers, and calls [`deploy-site.yml`](.github/workflows/deploy-site.yml) for each, side by side, so one site's failure never stops another.
+
+| What starts it | Sites it covers |
+|---|---|
+| Every 15 minutes | Those in `AUTO_DEPLOY_SITES`. A site whose live `version.txt` is already npm's `latest` is skipped. |
+| A push to `main` | Those in `AUTO_DEPLOY_SITES`: only the ones it touched when it changes nothing outside `sites/<site>/` folders, otherwise all of them. |
+| By hand, with a site's name | That site, listed or not. |
+| By hand, with `all` | Those in `AUTO_DEPLOY_SITES`, never every folder. |
+
+**A site deploys by itself only once it is listed in the repository variable `AUTO_DEPLOY_SITES`** (names separated by spaces). CI checks an unlisted site like any other, but its domain keeps serving whatever its Worker was last given, from this repo or elsewhere. A name in the list that is no folder in `sites/` gives a warning, and the others still deploy.
+
+For each site, `deploy-site.yml`:
+
+1. asks npm for the `latest` version and checks that the component has the tag `v<version>`. If npm can't be read or the tag is missing, the run fails and the live site stays as it is;
+2. builds from exactly that tag, never from a branch, with the analytics beacon, which no other build has;
+3. stops if the built version isn't npm's, or if an internal link is broken. A problem in the reference layout is only a warning, in the job summary;
+4. deploys to the Worker `<site>-site`.
+
+```bash
+gh workflow run deploy.yml -f site=convex-email                # deploy one site now
+gh workflow run preview.yml -f site=convex-email -f ref=main   # preview unreleased docs
+```
+
+**Previews.** [`preview.yml`](.github/workflows/preview.yml) builds any branch or tag of a component and uploads it without touching the live site. The address is in the job summary, and each site has one: the next preview replaces it. Anyone with the address can read it, but search engines are told not to index it. A preview always uses the site code on `main`, so check a layout change locally.
+
+**To roll a site back,** take it off `AUTO_DEPLOY_SITES` first, or the next scheduled run deploys npm's `latest` again. Then give its Worker an earlier version: `bunx wrangler rollback --name convex-email-site`.
+
+**The 60-day trap.** GitHub turns off scheduled workflows in a public repo after 60 days without activity in it, and releases of the components don't count. The sites then stop following npm, and no run fails to say so. Turn it on again with `gh workflow enable deploy.yml`, or in the Actions tab.
+
+## What CI checks
+
+[`ci.yml`](.github/workflows/ci.yml) runs on every push and pull request. One job runs Biome and the engine's tests. Then each site has a job of its own, which builds what production would deploy now, checks the links and the reference layout (here a problem fails), dry-runs the Worker config and runs the site's tests. All the sites are built every time, because a change to the engine can break any of them.
+
+Plain `bun test` runs only the engine's tests, in `scripts/`. A site's tests run through [`scripts/test-site.sh`](scripts/test-site.sh), which also fails when the shared checks didn't all run.
+
+## Set up the repository
+
+The settings a rebuilt repo needs:
+
+| Name | Where | What it is |
+|---|---|---|
+| `cloudflare-production` | Environment | Admits only the branch `main`. |
+| `CLOUDFLARE_API_TOKEN` | Secret of that environment, and nowhere else | A Cloudflare API token that can edit the sites' Workers and nothing more. It needs no access to the domains, because the Worker config names none. |
+| `CLOUDFLARE_ACCOUNT_ID` | Repository variable | The account the Workers are in. |
+| `AUTO_DEPLOY_SITES` | Repository variable | The sites that deploy by themselves. Leave it unset until the first site is ready: nothing deploys on a schedule or a push without it. |
+
+```bash
+gh api -X PUT repos/{owner}/{repo}/environments/cloudflare-production --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
+gh api -X POST repos/{owner}/{repo}/environments/cloudflare-production/deployment-branch-policies -f name=main
+gh secret set CLOUDFLARE_API_TOKEN --env cloudflare-production             # asks for the value
+gh variable set CLOUDFLARE_ACCOUNT_ID --body "<account id>"
+gh variable set AUTO_DEPLOY_SITES --body "convex-email convex-access"      # the whole list, each time
+```
+
+**The token is never a repository secret.** Any workflow on any branch can read one of those, so a run started from an unmerged branch could deploy it. An environment's secret goes only to a job that names the environment, and this environment takes only runs from `main`.
+
+The token lists its Workers one by one, so a new component's Worker has to be added to it before that site can deploy or have a preview.
+
+## What each file does
+
+Hugo is pinned at **0.171.0** (extended) in `scripts/install-hugo.sh`, with its checksum. **Hextra 0.13.0** is copied into `themes/hextra/` and never edited; it ships compiled CSS, so no Node or Sass is needed. Changes to it are files of the same name in `layouts/`.
+
+### Layouts copied from Hextra, with changes
+
+Each change carries a `site:` marker. [`hextra-copies.test.ts`](scripts/hextra-copies.test.ts) compares every copy with the theme's file, so a new Hextra that changes one of them fails until the copy is brought up to date.
+
+| File in `layouts/` | What it changes |
+|---|---|
+| `single.html`, `list.html` | Hextra's docs layouts for a page and for a folder's page, without the `<h1>`: each docs page opens with its own `# heading`. The content goes through `reference/content.html`, and a reference page's `<main>` has the class `vd-ref`. |
+| `_partials/sidebar.html` | Reference pages get a sidebar of their own, and the docs sidebar shows the reference as one plain link. |
+| `_partials/head.html` | The homepage's `<title>` is its own title, not just the site's name. |
+| `_partials/toc.html` | A page whose only heading is its title gets no empty "On this page". |
+| `_markup/render-heading.html` | On a reference page, an `##` or `###` heading that is only a code name gets the class `vd-entry`. |
+
+### Layouts that replace Hextra's
+
+| File in `layouts/` | What it does |
+|---|---|
+| `_markup/render-link.html` | Sends docs links through `link-target.html`. A link that leaves the site opens in a new tab. |
+| `_partials/favicons.html` | The favicons, resized from the component's `icon-512.png`. |
+| `_partials/utils/title.html` | A page's title for the sidebar, breadcrumb and search: its `title`, else its first `# heading`, else its folder or file name. |
+| `_partials/custom/head-end.html` | Theme colours, the preview image's size and alt text, a link to `llms.txt` and, in a production build, the analytics beacon. |
+| `_partials/custom/footer.html` | The version the docs are for, the build date, the two commits, and links to `llms.txt` and `llms-full.txt`. |
+| `page.markdown.md`, `section.markdown.md` | A markdown copy of each page at `<page>/index.md`, with absolute links. "Copy page" and AI tools read it. |
+
+### Layouts Hextra doesn't have
+
+| File in `layouts/` | What it does |
+|---|---|
+| `_partials/link-target.html` | Where a relative docs link points: to the page on this site for a file in `docs/`, to GitHub at the built ref for anything else. |
+| `_partials/markdown-absolute.html` | A page's markdown with its links made absolute, for the markdown copies. |
+| `_partials/reference/content.html` | Turns a reference page's labels and lists into the reference layout. Other pages, and the markdown copies, are left as written. |
+| `_partials/reference/sidebar.html` | The reference's sidebar: a link back to the docs, the reference pages, and the entries of the open one. |
+| `_shortcodes/use-case.html` | A homepage card whose title links a page and whose text can hold links too. A card for a missing page fails the link check. |
+| `home.llms.txt`, `home.llmsfull.txt` | `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the site, the text for agents and a list of every page. `/llms-full.txt`: every page in one file. |
+| `sitemap.xml` | Hugo's own sitemap template plus the two `llms` files. Copy it again when Hugo is upgraded. |
+| `robots.txt` | Allows everything and names the sitemap. |
+
+### The rest
 
 | Path | What it does |
 |---|---|
-| `hugo.toml` | Site settings: GitHub heading IDs, inline HTML kept (`unsafe`), no `$` maths, HTML + sitemap + robots.txt (no taxonomies or RSS), the home page typed `docs` so the sidebar shows the whole tree, Hextra search, theme toggle and per-page edit links. The navbar shows the brand lockup (light and dark, 162 px wide) and Docs, Guides, Reference, Changelog, Search, GitHub and the theme toggle; every page's link preview is `brand/convex-secrets-og-light.png`, and the theme is imported under `[module]` so its own favicons, manifest and logos stay out of the site. |
-| `nav.json` | Title and weight of every docs page, keyed by its path under `docs/` (`get-started/README.md`). A docs page missing here fails the build; an entry whose file doesn't exist at the built ref is skipped. |
-| `scripts/build.sh` | `CS_REF=<ref> [CS_REPO=<url or path>] [PREVIEW_BASE_URL=https://host/] scripts/build.sh`: fetches that ref into `src/`, runs `prepare-content.sh`, builds into `public/` and writes `public/version.txt` (the bare version from `package.json` at the ref). Production passes `refs/tags/v<version>`, so only that tag can match (never a same-named branch); previews pass a branch or tag name, and a full 40-character commit SHA also works. `PREVIEW_BASE_URL` makes it a preview build: Hugo's `baseURL` is the preview's address and `public/_headers` gains `X-Robots-Tag: noindex` for every path. |
-| `scripts/resolve-version.sh` | Prints `v<npm latest>` for `@sayedhfatimi/convex-secrets` after checking that convex-secrets has that tag. Exits 3 with "not on npm yet" when the registry answers 404 for the package while convex-secrets has no `v*` tag (after a release a 404 is exit 1), or when `latest` is npm's holding version `0.0.0-stage` (convex-secrets is not published yet), or when `latest` is the hand-published placeholder `0.0.0` while convex-secrets has no `v*` tag (after a release a `0.0.0` answer is exit 1, as is a failure to list the tags). Exits 1 with a "registry" or "no tag" message on anything else: a network failure, another non-2xx status, an answer without a usable version, a missing tag. `NPM_LATEST_URL` and `CS_REPO` override where it looks. |
-| `wrangler.jsonc` | The Worker `convex-secrets-site`: static assets from `public/` only (no script), no workers.dev route, Version URLs on (for previews). |
-| `static/_headers` | Workers static-assets headers: the markdown copies and `llms*.txt` as `text/plain; charset=utf-8`. Copied to `public/` by Hugo; wrangler reads it and doesn't serve it. |
-| `.github/workflows/deploy.yml` | Production: every 15 minutes (only when the variable `AUTO_DEPLOY` is `true` and `convex-secrets.dev/version.txt` isn't already npm latest), on pushes to main and by hand. Resolves the tag, builds from it with the analytics beacon, checks `version.txt` and links, runs the reference layout check (a warning in the job summary, never a gate), `wrangler deploy`. While convex-secrets is not on npm (`resolve-version.sh` exits 3) a run deploys nothing and ends green, with "not on npm yet" in the job summary and a warning; a registry error or a missing tag (exit 1) fails it. It never builds `main`. |
-| `.github/workflows/preview.yml` | By hand with `ref` (a convex-secrets branch or tag, for example `main` or `v0.1.0`): a preview build, link check, reference layout check (with `--skip-if-none`: a ref without reference pages passes, and the job summary says the check was skipped), `wrangler versions upload --preview-alias docs`; the alias URL (`https://docs-convex-secrets-site.sayedhfatimi.workers.dev/`) goes in the job summary. Never deploys. The Worker must exist first: before 0.1.0 `deploy.yml` can't create it, so it is created once by hand (a placeholder, with no domain or route and workers.dev off). A preview is readable by anyone with its address, though never indexed. |
-| `.github/workflows/ci.yml` | Pushes and pull requests: Biome, `bun test`, a build of the tag production would deploy, the link check, the reference layout check, a wrangler dry run. While `resolve-version.sh` exits 3 (not on npm yet) it builds convex-secrets' `PRE_RELEASE_REF` instead (a job-level `env`: `main`), with a notice, through the same checks; any other failure of it fails CI. |
-| `scripts/prepare-content.sh` | Fills `content/` from `src/`: `docs/**` (minus `docs/README.md` and `docs/brand/`), `README.md` → `_index.md`, front matter `{title, weight, editURL, repoPath}` from `nav.json` plus `description` (the page's first paragraph), comment-only lines dropped; the homepage from `home/_index.md` when present; `content/changelog/` from `CHANGELOG.md`. Also `static/brand/` (brand files), `assets/brand/icon-512.png` (for the favicons) and `data/build.json` (`ref`, `version`, `commit`, `siteCommit`, `builtAt`). |
-| `scripts/install-hugo.sh` | Installs the pinned Hugo into `.bin/hugo`, checksum-verified; a no-op when it is already there. |
-| `scripts/check-links.ts` | `bun scripts/check-links.ts public`: exits non-zero listing every internal `href`/`src` whose file or `#fragment` doesn't exist in the built site. |
-| `scripts/check-links.test.ts` | `bun test`: the link checker on small fixtures, plus builds from fixture repos: a docs tree (links leaving `docs/` go to GitHub at the ref; edit links, the homepage, preview image, footer, `version.txt` and `_headers`), a page missing from `nav.json`, comment lines, page descriptions, the analytics beacon only with its token, `llms.txt`, `llms-full.txt` and the `index.md` copies, the head and footer links to both on the home and an inner page and both in the sitemap, a homepage card linking a missing page, `refs/tags/…` against a same-named branch, a refused `CS_REF`, preview builds, and `resolve-version.sh` against local registry files, an in-process HTTP registry (200, 404, 500) and repos. The reference layout tests build one pinned convex-secrets commit (`CONTENT_REF`) from GitHub: entry, label, row, default and search-fragment counts per reference page, entry headings, the search index, the reference sidebar and the docs sidebar's one link (asserted on the built HTML, with `checkReference` run on it too), and the real homepage and `llms.txt` (every link resolves, the guide cards, the "Live demo" button, the npm link and mark under the install command, the badge's "AWS KMS tested live" linking `verified-live` as the page's only live claim, one Docs and one Guides group in `llms.txt`, the agent block); and fixture reference pages (a decimal default stays whole; a later or linked "Defaults to" stays in the prose; an unclosed paren never makes a row; an entry name with `<` is escaped once in the reference sidebar). |
-| `scripts/names.test.ts` | `bun test`: no tracked file outside `themes/` and `bun.lock` carries a name left over from the copies of the four sibling sites (each one's repo, package and domain name, its env names, its CSS class and custom-property prefixes, also after a regex `\b` or as a quoted string), or of the desktop app on the model site's homepage; a hit fails as `file:line`. `ALLOWED` lists the hits meant to stay (file and line substring): only this README's mirror line. |
-| `home/_index.md` | The homepage (Hextra's `hextra-home` layout): hero (a badge, "AWS KMS tested live", linking `/verified-live/`, the headline and subtitle, the install line with the npm package link under it, and the "Get started" and "Live demo" buttons, the demo opening in a new tab), what it does (Hextra feature cards), what you can build (`use-case` cards, linking the guides and topic pages) and "Read the docs" (Get started, Reads and writes, Security and the API reference). The only home of the homepage copy; copied to `content/_index.md` at build time. |
-| `assets/css/custom.css` | The Valeon palette (from the dev-vault reader) on Hextra's variables, plus the homepage and footer styles and the "API reference" block (entry headings, labels, parameter rows, the reference sidebar; `scripts/check-reference.ts` guards the classes it styles). `.cs-npm` is the npm package link under the install line. |
-| `layouts/_partials/custom/head-end.html` | Theme colours, the preview image's size and alt text, a `<link rel="alternate" type="text/plain">` to `/llms.txt` (AI browsers open only addresses they have seen), and the Cloudflare Web Analytics beacon, only when `HUGO_CF_BEACON_TOKEN` is set at build time (Hextra writes the description, canonical, Open Graph and Twitter tags). |
-| `layouts/_partials/custom/footer.html` | "Docs for v<version>" (the convex-secrets tree at the built ref), the build date, the convex-secrets and site commits, a "For AI assistants" line linking `llms.txt` and `llms-full.txt`, "A Valeon project". From `data/build.json`. |
-| `layouts/_partials/head.html` | Hextra's `<head>` with one change: the homepage `<title>` is the page's own title (the tagline in `home/_index.md`), not just the site name. |
-| `layouts/_partials/toc.html` | Hextra's table of contents with one change: a page whose only heading is its title gets no empty "On this page" block. |
-| `layouts/_partials/favicons.html` | Favicons resized by Hugo from the brand icon (`icon-512.png`). |
-| `layouts/_shortcodes/use-case.html` | A homepage card whose title links to a page and whose text may hold links of its own. The title always links, even when the page isn't in the built ref, so a missing page fails the link check. |
-| `layouts/sitemap.xml` | Hugo v0.171.0's embedded sitemap template, copied unchanged, plus `llms.txt` and `llms-full.txt` at the end (home output formats, which Hugo doesn't list). Re-copy it on a Hugo bump. |
-| `layouts/robots.txt` | `robots.txt`: every path allowed, with the sitemap's URL. |
-| `layouts/single.html` | Hextra's docs layout for a page, without its `<h1>`: each page opens with its own `# heading`. The content comes from `reference/content.html`, and a reference page's `<main>` carries the `cs-ref` class (the reference styles hang off it). |
-| `layouts/list.html` | The same as `single.html`, for section pages (a folder's `README.md`). |
-| `layouts/_markup/render-heading.html` | Hextra's heading hook with one change: on a reference page, an `##` or `###` heading that is only a code name gets `class="cs-entry"` (after `data-hextra-search-id`, so the search index still splits on it). |
-| `layouts/_partials/reference/content.html` | The page HTML for `single.html` and `list.html`. On reference pages it rewrites the built HTML: a `**Label:**` paragraph becomes a `cs-label`, and a parameter list item (`` `name` (type), qualifier. ``) or a definition item (`` `term`: explanation ``) becomes a `cs-row` with name, type, default and qualifier. Anything else is left alone; the markdown copies and `llms*.txt` are unchanged. |
-| `layouts/_partials/reference/sidebar.html` | The reference-only sidebar: the navbar links on mobile (the menu entries Hextra's mobile sidebar keeps, each as one link; a dropdown parent is left out, and `hugo.toml` has none), "‹ Docs", the reference pages, and under the current page its entry headings. Used by `sidebar.html`. |
-| `layouts/_partials/sidebar.html` | A copy of Hextra v0.13.0's sidebar with `convex-secrets:` changes: reference pages get the reference sidebar (`cs-ref-side`), and the docs sidebar shows the reference section as one plain link. |
-| `scripts/hextra-copies.test.ts` | `bun test`: each layout copied from Hextra (`sidebar.html`, `head.html`, `toc.html`, `single.html` and `list.html` against the theme's `docs/` ones, `render-heading.html`) line-diffed against the theme's file: every hunk carries a `convex-secrets` marker, and the theme lines the hunks replace are pinned, so a Hextra bump that changes one of those files fails until the copy is re-ported. |
-| `scripts/check-reference.ts` | `bun scripts/check-reference.ts [--skip-if-none] public`: exits non-zero, one line per problem, listing on the reference pages every h2/h3 that is a single code span (Hextra's anchor markup aside) without `cs-entry`, every `**Label:**` paragraph left untransformed, every `cs-row` that doesn't open with its `cs-row-head`, every item of a Parameters list (inside `<main>`, nested lists included) without `cs-row`, every definition row (`cs-def`) in a Parameters list, and every other row there without a name or a type in its head. Attribute values may be double-quoted, single-quoted or unquoted. A built site with no reference pages fails with "no reference pages"; with `--skip-if-none` it passes, printing "no reference pages: check skipped" (previews only). Silent when everything passes. |
-| `scripts/check-reference.test.ts` | `bun test`: `check-reference.ts` on small HTML fixtures: entry headings (a prose heading that mentions code is not one), untransformed labels, Parameters lists (nested lists, text-only labels, the walk stopping at `</main>`), rows without a head, name or type, definition rows (fine under other labels, reported in a Parameters list), single-quoted and unquoted attributes, one-line output, and a site with no reference pages; the command's exit codes, `--skip-if-none` and its usage line. |
-| `layouts/_partials/utils/title.html` | A page's title: its `title`, else its first `# heading`, else its folder or file name. Used by the sidebar, breadcrumb and search. |
-| `layouts/_markup/render-link.html` | Docs links through `link-target.html`; a link that leaves the site opens in a new tab. |
-| `layouts/_partials/link-target.html` | Where a relative docs link points, resolved against the page's file in convex-secrets: `.md` inside `docs/` → its page (`README.md` → its folder); outside `docs/` → the file on GitHub at the built ref. Site-relative for the HTML, absolute for the markdown copies. |
-| `layouts/_partials/markdown-absolute.html` | A page's raw markdown with every relative link made absolute by `link-target.html`; fenced code blocks are left as written. |
-| `layouts/page.markdown.md` | `/<path>/index.md` for a page: its markdown with absolute links (the theme's "Copy page" and AI fetchers read it). |
-| `layouts/section.markdown.md` | The same for a section page. |
-| `layouts/home.llms.txt` | `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the site, its description, a block for coding agents (the package, its entry points, the test helpers, no React entry point, the reference as the exact contract, an example markdown copy), then every docs page as a markdown link with its first sentence, grouped by section in `nav.json` order. |
-| `layouts/home.llmsfull.txt` | `/llms-full.txt`: every docs page's markdown in `nav.json` order, each under its title and URL, links absolute. |
-| `.claude/launch.json` | `convex-secrets-site`: serves the built `public/` on http://127.0.0.1:4177 (`python3 -m http.server`). |
-| `package.json` | Dev tooling: wrangler (deploys) and Biome; `bun run check` is Biome then `bun test`. |
-| `bun.lock` | The lockfile for `package.json`; CI installs with `--frozen-lockfile`. |
-| `biome.json` | Biome's formatter and linter, for everything outside `themes/`, `layouts/` and markdown (`nav.json` included). |
-| `bunfig.toml` | Scopes `bun test` to `scripts/` (`src/` holds convex-secrets' own tests). |
-| `.gitignore` | Build inputs and outputs: `public/`, `content/`, `src/`, `.bin/`, `static/brand/`, `data/build.json` and the rest. |
-| `CLAUDE.md` | Working rules for coding agents: design memory in the dev vault, bun only, `bun run check` before every commit. |
-| `README.md` | This file. |
-
-## Build locally
-
-```bash
-bun install --frozen-lockfile                                      # Biome and wrangler
-scripts/install-hugo.sh                                            # the pinned Hugo, into .bin/
-CS_REF=main scripts/build.sh                                       # convex-secrets' main
-CS_REF=refs/tags/v0.1.0 scripts/build.sh                           # one release tag
-CS_REPO=~/Projects/convex-secrets CS_REF=refs/tags/v0.1.0 scripts/build.sh  # or from a local checkout (fetched, never checked out)
-CS_REF="refs/tags/$(scripts/resolve-version.sh)" scripts/build.sh  # what production builds, once released
-bun scripts/check-links.ts public
-bun scripts/check-reference.ts public
-bun run check                                                      # Biome, then the tests
-python3 -m http.server 4177 --bind 127.0.0.1 --directory public    # preview the built site
-hugo server --port 1313                                            # or live-reload (.bin/hugo, or hugo on PATH)
-CS_REF=<tag> HUGO_CF_BEACON_TOKEN=<token> scripts/build.sh         # production adds the analytics beacon
-```
+| `assets/css/custom.css` | The colours, on Hextra's variables, and the styles of the homepage, footer and API reference. Our classes start with `vd-`. |
+| `static/_headers` | Response headers: the markdown copies and `llms*.txt` are served as plain text. |
+| `wrangler.jsonc` | The Worker settings all sites share: static files only, no script. It has no `name`, and wrangler doesn't complain when none is given, so every call must pass `--name <site>-site`. |
+| [`scripts/site.sh`](scripts/site.sh) | Checks `SITE` and derives the names from it, for the other shell scripts. |
+| [`scripts/sites.ts`](scripts/sites.ts) | Lists the sites, checks `reference.json`, and decides which sites a run deploys. |
+| [`scripts/site-checks.ts`](scripts/site-checks.ts) | The checks every site's tests run. |
+| [`scripts/check-links.ts`](scripts/check-links.ts), [`scripts/check-reference.ts`](scripts/check-reference.ts) | The two checks on a built site. |
+| `scripts/*.test.ts` | The engine's tests. They build a made-up component, `convex-example`, in a temporary folder. `check-links.test.ts` covers the build scripts and `resolve-version.sh` as well as the link check. |
+| [`scripts/neutral-names.test.ts`](scripts/neutral-names.test.ts) | Fails when a shared file names a component. |
+| [`scripts/workflows.test.ts`](scripts/workflows.test.ts) | Checks the workflows and runs their shell steps: every wrangler call names its Worker, and only `deploy-site.yml` deploys. |
+| `scripts/test-helpers.ts` | What the tests build with. |
