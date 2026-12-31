@@ -1,6 +1,7 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -118,6 +119,17 @@ describe("sitesToDeploy", () => {
       unknown: ["typo"],
     });
   });
+
+  test("a misspelt name is reported whatever starts the run", () => {
+    const auto = "a typo b";
+    expect(
+      decide({ event: "push", auto, changed: ["sites/a/nav.json"] }),
+    ).toEqual({ deploy: ["a"], unknown: ["typo"] });
+    expect(decide({ event: "workflow_dispatch", auto, site: "c" })).toEqual({
+      deploy: ["c"],
+      unknown: ["typo"],
+    });
+  });
 });
 
 describe("parseReference", () => {
@@ -147,19 +159,27 @@ describe("parseReference", () => {
       expect(() => parseReference({ commit, pages: {} })).toThrow("commit");
   });
 
-  test("names a missing count and its page", () => {
-    const { defs: _, ...rest } = counts;
-    expect(() => parseReference(reference(rest))).toThrow(
-      'pages["reference/client"].defs',
-    );
+  test("refuses an uppercase commit", () => {
+    const commit = COMMIT.toUpperCase();
+    expect(() => parseReference({ commit, pages: {} })).toThrow("commit");
   });
 
-  test("refuses a count that isn't a whole number from 0 up", () => {
-    for (const params of [-1, 1.5, "5", null])
-      expect(() => parseReference(reference({ ...counts, params }))).toThrow(
-        'pages["reference/client"].params',
-      );
-  });
+  for (const name of Object.keys(counts)) {
+    const field = `pages["reference/client"].${name} `;
+
+    test(`names a missing ${name} count and its page`, () => {
+      const page: Record<string, number> = { ...counts };
+      delete page[name];
+      expect(() => parseReference(reference(page))).toThrow(field);
+    });
+
+    test(`refuses ${name} when it isn't a whole number from 0 up`, () => {
+      for (const bad of [-1, 1.5, "5", null])
+        expect(() =>
+          parseReference(reference({ ...counts, [name]: bad })),
+        ).toThrow(field);
+    });
+  }
 
   test("refuses anything that isn't an object where one belongs", () => {
     for (const bad of [null, [], "x"]) {
@@ -283,6 +303,23 @@ describe("the command", () => {
       expect(out.stdout).toBe('["a","b"]\n');
       expect(out.stderr).toContain("every listed site");
     }
+  });
+
+  test("an AFTER that looks like a git option never reaches git", () => {
+    const { root, first } = repo();
+    const out = push(root, first, "--output=written");
+    expect(out.code).toBe(0);
+    expect(out.stdout).toBe('["a","b"]\n');
+    expect(existsSync(join(root, "written"))).toBe(false);
+  });
+
+  test("a forced push deploys what the old head changed too", () => {
+    const { root, first } = repo();
+    write(root, "sites/b/nav.json", "changed");
+    const old = commit(root);
+    git(root, "reset", "-q", "--hard", first);
+    write(root, "sites/a/nav.json", "changed");
+    expect(push(root, old, commit(root)).stdout).toBe('["a","b"]\n');
   });
 
   test("a misspelt name warns on stderr and the other sites deploy", () => {
