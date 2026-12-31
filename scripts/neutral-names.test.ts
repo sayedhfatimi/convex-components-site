@@ -4,9 +4,12 @@
 // per-component prefixes, or a script variable with one, fails here as `file:line`, comments
 // included, and so does one in a file's path. Prose with a word such as "co-located" is reported
 // too: reword it.
+// A site's own files in sites/ may name components, so there only its class names and custom
+// properties are checked: one with an old prefix has no styles.
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { listSites } from "./sites";
 
 const root = join(import.meta.dir, "..");
 const SHARED = [
@@ -18,14 +21,17 @@ const SHARED = [
   "static",
 ];
 
-const NAME = /convex[-_ ](email|access|objects|fleet|secrets)/i;
+/** any of these sites' names, also written `convex_x` or "Convex X" */
+const namePattern = (sites: string[]) =>
+  new RegExp(sites.map((site) => site.replaceAll("-", "[-_ ]")).join("|"), "i");
+const NAME = namePattern(listSites());
 /** a prefix at the start of a name (`docs-cta` holds no `cs-`), also after a regex's `\b` */
 const PREFIX = /(?:\b|\\b)(ce|ca|co|fl|cs)-/;
 /** a script variable of one component (`SITE`, `REF` and `REPO` serve them all) */
 const VARIABLE = /\b(CE|CA|CO|FL|CS)_[A-Z]/;
 
-/** Every shared file git doesn't ignore, tests excluded, committed or not. */
-function sharedFiles(): string[] {
+/** Every file under `paths` git doesn't ignore, tests excluded, committed or not. */
+function files(paths: string[]): string[] {
   const out = Bun.spawnSync(
     [
       "git",
@@ -35,7 +41,7 @@ function sharedFiles(): string[] {
       "--others",
       "--exclude-standard",
       "--",
-      ...SHARED,
+      ...paths,
     ],
     { cwd: root },
   );
@@ -46,12 +52,13 @@ function sharedFiles(): string[] {
     .filter((f) => f && !f.endsWith(".test.ts") && existsSync(join(root, f)));
 }
 
-const hits = (text: string) =>
-  NAME.test(text) || PREFIX.test(text) || VARIABLE.test(text);
+const hits = (text: string, name = NAME) =>
+  name.test(text) || PREFIX.test(text) || VARIABLE.test(text);
 
 test("the patterns find names and prefixes, and leave other text alone", () => {
+  const name = namePattern(["convex-one", "convex-two"]);
   for (const text of [
-    "https://convex-fleet.dev/",
+    "https://convex-one.dev/",
     `<p class="ce-lead">`,
     ".dark .cs-docs-cta p {",
     "var(--fl-ink)",
@@ -62,10 +69,10 @@ test("the patterns find names and prefixes, and leave other text alone", () => {
     `class="cs-{{ .kind }}"`,
     `git fetch "$CS_REPO"`,
     "CE_REF=main scripts/build.sh",
-    "Convex Secrets",
-    "convex_secrets",
+    "Convex Two",
+    "convex_two",
   ])
-    expect([text, hits(text)]).toEqual([text, true]);
+    expect([text, hits(text, name)]).toEqual([text, true]);
   for (const text of [
     ".vd-docs-cta p {",
     "var(--vd-ink)",
@@ -73,7 +80,7 @@ test("the patterns find names and prefixes, and leave other text alone", () => {
     "convex-example",
     "$HUGO_CF_BEACON",
   ])
-    expect([text, hits(text)]).toEqual([text, false]);
+    expect([text, hits(text, name)]).toEqual([text, false]);
 });
 
 /** What a shared file has that it shouldn't, in its path and in its lines. */
@@ -89,7 +96,7 @@ function problems(file: string, text: string): string[] {
 
 test("a file is checked by its path and by its lines", () => {
   for (const file of [
-    "static/convex-secrets.txt",
+    "static/cs-secrets.txt",
     "layouts/_partials/inline/cs-ref-entries.html",
   ])
     for (const text of ["", "\0"])
@@ -100,10 +107,53 @@ test("a file is checked by its path and by its lines", () => {
 });
 
 test("no shared file names a component or uses an old class prefix", () => {
-  const files = sharedFiles();
+  expect(listSites()).not.toEqual([]); // no site, no name to look for
+  const shared = files(SHARED);
   for (const dir of SHARED)
-    expect(files.some((f) => f === dir || f.startsWith(`${dir}/`))).toBe(true);
+    expect(shared.some((f) => f === dir || f.startsWith(`${dir}/`))).toBe(true);
   expect(
-    files.flatMap((f) => problems(f, readFileSync(join(root, f), "utf8"))),
+    shared.flatMap((f) => problems(f, readFileSync(join(root, f), "utf8"))),
+  ).toEqual([]);
+});
+
+/** The class names and custom properties with an old prefix in a site's file, by line. */
+function oldStyles(file: string, text: string): string[] {
+  const names = [
+    // class="…", in quotes or not, over several lines too
+    /\bclass\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/g,
+    // a selector, or a markdown attribute: {.vd-lead}
+    /(?<![\w/.-])\.[a-z][\w-]*/g,
+    // a custom property, set or read; not a command's --option
+    /--[\w-]+(?=\s*:)|var\(\s*--[\w-]+/g,
+  ].flatMap((re) => [...text.matchAll(re)]);
+  return names.flatMap(({ 0: match, index }) =>
+    [...match.matchAll(/(?<=^\.|--|["'=\s])(?:ce|ca|co|fl|cs)-[\w-]*/g)].map(
+      (name) =>
+        `${file}:${text.slice(0, index + name.index).split("\n").length}: ${name[0]}`,
+    ),
+  );
+}
+
+test("in a site's files an old prefix is found in class names and custom properties, not in prose", () => {
+  for (const [text, found] of [
+    [`<p class="cs-section-lead">`, ["a:1: cs-section-lead"]],
+    [`<p\n class="vd-x\n  ca-lead fl-y">`, ["a:3: ca-lead", "a:3: fl-y"]],
+    ["<p class='ce-lead'><p class=co-lead>", ["a:1: ce-lead", "a:1: co-lead"]],
+    ["Text.\n{.cs-lead}", ["a:2: cs-lead"]],
+    ["<style>.fl-x, a.vd-y { --co-ink: red }", ["a:1: fl-x", "a:1: co-ink"]],
+    [`style="color: var(--ca-ink)"`, ["a:1: ca-ink"]],
+    [`<p class="vd-section-lead docs-cs-x">`, []],
+    ["A co-located region, `co-test`, and `--ca-bundle x`.", []],
+    ["https://x.example/co-op.cs-1 and @sayedhfatimi/convex-fleet", []],
+  ] as [string, string[]][])
+    expect([text, oldStyles("a", text)]).toEqual([text, found]);
+});
+
+test("no site's file uses an old class prefix", () => {
+  const own = files(["sites"]);
+  for (const site of listSites())
+    expect(own).toContain(`sites/${site}/home/_index.md`);
+  expect(
+    own.flatMap((f) => oldStyles(f, readFileSync(join(root, f), "utf8"))),
   ).toEqual([]);
 });
