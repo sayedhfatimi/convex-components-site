@@ -166,3 +166,35 @@ export function fixtureRepo(
   git(repo, "commit", "--quiet", "-m", "fixture");
   return repo;
 }
+
+/** What a site says of itself, from its hugo.toml; `title` is its homepage's. */
+export type SiteWords = Partial<
+  Record<"title" | "tagline" | "description" | "beaconToken", string>
+>;
+
+/** The front matter of the site's homepage. */
+export function homeFrontMatter(site: string): {
+  title?: string;
+  description?: string;
+} {
+  const text = readFileSync(
+    join(root, "sites", site, "home/_index.md"),
+    "utf8",
+  );
+  return Bun.YAML.parse(text.split(/^---$/m)[1] ?? "") as ReturnType<
+    typeof homeFrontMatter
+  >;
+}
+
+export function siteWords(site: string): SiteWords {
+  const { params } = Bun.TOML.parse(
+    readFileSync(join(root, "sites", site, "hugo.toml"), "utf8"),
+  ) as { params: SiteWords };
+  const { tagline, description, beaconToken } = params;
+  return {
+    title: homeFrontMatter(site).title,
+    tagline,
+    description,
+    beaconToken,
+  };
+}

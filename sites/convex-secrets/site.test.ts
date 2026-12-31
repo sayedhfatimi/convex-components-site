@@ -5,6 +5,7 @@ import {
   labelTotals,
   searchIndex,
   sidebarLinks,
+  withoutComments,
 } from "../../scripts/built-site";
 import { siteChecks } from "../../scripts/site-checks";
 
@@ -42,7 +43,7 @@ siteChecks("convex-secrets", (built) => {
   });
 
   test("the homepage has a card for each guide, and no API reference button", () => {
-    const home = pub("index.html");
+    const home = withoutComments(pub("index.html"));
     // the navbar links /guides/ by itself
     expect(home).toContain(`href="/guides/users-api-keys/"`);
     expect(home).toContain(`href="/guides/env-to-kms/"`);
@@ -51,7 +52,7 @@ siteChecks("convex-secrets", (built) => {
 
   test("the homepage claims live testing once, for AWS KMS, and links the evidence", () => {
     const home = pub("index.html");
-    expect(home).toMatch(
+    expect(withoutComments(home)).toMatch(
       /<a href="\/verified-live\/"[^>]*>\s*AWS KMS tested live\u00a0→/,
     );
     // over the whole HTML, the head's descriptions included

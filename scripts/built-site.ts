@@ -26,6 +26,10 @@ const COUNTED: Record<Exclude<keyof PageCounts, "search">, RegExp> = {
 const read = (dir: string, path: string) =>
   readFileSync(join(dir, path), "utf8");
 
+/** A page's HTML without its comments. */
+export const withoutComments = (html: string) =>
+  html.replace(/<!--[\s\S]*?-->/g, "");
+
 /** Page by page (its URL), the text of each search fragment, by `<anchor>#<title>`. */
 export function searchIndex(
   dir: string,

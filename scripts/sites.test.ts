@@ -16,6 +16,8 @@ import {
   sitesToDeploy,
 } from "./sites";
 
+import { type SiteWords, siteWords } from "./test-helpers";
+
 const temps: string[] = [];
 afterAll(() => {
   for (const dir of temps) rmSync(dir, { recursive: true, force: true });
@@ -30,6 +32,21 @@ function tempDir(): string {
 function write(root: string, path: string, contents = path): void {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), contents);
+}
+
+/** Each value two sites share, by its key; never the value, which may be a token. */
+function sharedWords(sites: Record<string, SiteWords>): string[] {
+  const names = Object.keys(sites);
+  return names.flatMap((a, i) =>
+    names.slice(i + 1).flatMap((b) =>
+      (["title", "tagline", "description", "beaconToken"] as const)
+        .filter((key) => {
+          const value = sites[a][key]?.trim();
+          return value && value === sites[b][key]?.trim();
+        })
+        .map((key) => `${a} and ${b} have the same ${key}`),
+    ),
+  );
 }
 
 describe("listSites", () => {
@@ -370,5 +387,42 @@ describe("the command", () => {
       expect(out.stdout).toBe("");
       expect(out.stderr).toContain("usage:");
     }
+  });
+});
+
+describe("the sites' own words", () => {
+  const words = (site: string): SiteWords => ({
+    title: `${site}: title`,
+    tagline: `${site} tagline`,
+    description: `${site} description`,
+    beaconToken: `${site} token`,
+  });
+
+  test("a value two sites share is reported by its key and the sites, not the value", () => {
+    const a = words("a");
+    expect(sharedWords({ a, b: words("b") })).toEqual([]);
+    expect(
+      sharedWords({
+        a,
+        b: { ...words("b"), beaconToken: a.beaconToken },
+        c: { ...words("c"), title: a.title, tagline: ` ${a.tagline}` },
+        d: { ...words("d"), title: a.title, description: a.description },
+      }),
+    ).toEqual([
+      "a and b have the same beaconToken",
+      "a and c have the same title",
+      "a and c have the same tagline",
+      "a and d have the same title",
+      "a and d have the same description",
+      "c and d have the same title",
+    ]);
+  });
+
+  test("no two sites share a title, tagline, description or beacon token", () => {
+    expect(
+      sharedWords(
+        Object.fromEntries(listSites().map((site) => [site, siteWords(site)])),
+      ),
+    ).toEqual([]);
   });
 });

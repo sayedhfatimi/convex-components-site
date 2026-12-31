@@ -1,7 +1,7 @@
 // scripts/test-site.sh, and the checks of scripts/site-checks.ts run by it on the made-up
 // component: a good site passes, and each way of breaking it fails the test that is there for it.
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { countProblems } from "./built-site";
 import type { PageCounts } from "./sites";
@@ -57,6 +57,9 @@ async function testSite(dir: string, args: string[], env: Files = {}) {
   };
 }
 
+const NOT_ALL_RUN = (site: string) =>
+  `the shared checks did not all run: sites/${site}/site.test.ts`;
+
 describe("test-site.sh", () => {
   const passing = `import { test } from "bun:test";\ntest("one", () => {});\n`;
   let dir: string;
@@ -64,9 +67,8 @@ describe("test-site.sh", () => {
     dir = copyShared();
     write(dir, {
       "bunfig.toml": readFileSync(join(root, "bunfig.toml"), "utf8"),
-      "sites/one/site.test.ts": passing,
+      "sites/other/site.test.ts": passing,
       "sites/none/site.test.ts": `import "bun:test";\n`,
-      "sites/skipped/site.test.ts": `import { test } from "bun:test";\ntest.skip("one", () => {});\ntest.todo("two");\n`,
       "sites/failing/site.test.ts": `import { test } from "bun:test";\ntest("one", () => {});\ntest("two", () => {\n  throw new Error("no");\n});\n`,
       "sites/missing/nav.json": "{}",
       "outside/site.test.ts": passing,
@@ -74,21 +76,16 @@ describe("test-site.sh", () => {
     });
   });
 
-  test("passes when one test ran and passed", async () => {
-    const { code, left } = await testSite(dir, ["one"]);
-    expect({ code, left }).toEqual({ code: 0, left: [] });
-  });
-
   test("fails when a test fails", async () => {
     const { code, failed } = await testSite(dir, ["failing"]);
     expect({ code, failed }).toEqual({ code: 1, failed: ["two"] });
   });
 
-  test("fails when no test ran: none in the file, or all skipped", async () => {
-    for (const site of ["none", "skipped"]) {
+  test("fails when the file never calls siteChecks, other tests or none", async () => {
+    for (const site of ["other", "none"]) {
       const { code, out, left } = await testSite(dir, [site]);
       expect({ site, code, left }).toEqual({ site, code: 1, left: [] });
-      expect(out).toContain(`no test ran in sites/${site}/site.test.ts`);
+      expect(out).toContain(NOT_ALL_RUN(site));
     }
   });
 
@@ -215,6 +212,7 @@ const CHECK = {
   layout: "the reference pages have the reference layout",
   search: "no reference entry's search fragment runs on into the next entry",
   links: "every internal link resolves",
+  summary: "llms.txt opens with the site's own description",
   head: "the homepage's title, description and preview image are the site's own",
   demo: "the homepage links the live demo once, in a new tab",
   npm: "the homepage links the npm package once, with the npm mark",
@@ -322,6 +320,41 @@ const CASES: Case[] = [
     says: ["Another one."],
   },
   {
+    name: "a preview image described in other words",
+    edit: {
+      "layouts/_partials/custom/head-end.html": swap(
+        `<meta name="twitter:image:alt" content="{{ site.Title }}: {{ site.Params.tagline }}"`,
+        `<meta name="twitter:image:alt" content="{{ site.Title }}: Others."`,
+      ),
+    },
+    fails: [CHECK.head],
+    says: ["convex-example: Others."],
+  },
+  {
+    name: "another description in llms.txt",
+    edit: {
+      "layouts/home.llms.txt": swap(
+        "> {{ site.Params.description }}",
+        "> Others for Convex.",
+      ),
+    },
+    fails: [CHECK.summary],
+    says: ["> Others for Convex."],
+  },
+  {
+    name: "a title inside the page, as in an SVG, is not the page's",
+    edit: { [home]: add("<svg><title>A picture</title></svg>") },
+    fails: [],
+  },
+  {
+    name: "a demo link and an npm link that are commented out",
+    edit: {
+      [home]: (text) =>
+        swap(NPM, `<!-- ${NPM} -->`)(swap(DEMO, `<!--\n${DEMO}\n-->`)(text)),
+    },
+    fails: [CHECK.demo, CHECK.npm],
+  },
+  {
     name: "a second demo link",
     edit: { [home]: add(DEMO) },
     fails: [CHECK.demo],
@@ -345,6 +378,17 @@ const CASES: Case[] = [
       ),
     },
     fails: [CHECK.agents],
+  },
+  {
+    name: "a sibling's package named beside this one",
+    edit: { [agents]: add("It works with `@sayedhfatimi/convex-other`.") },
+    fails: [],
+  },
+  {
+    name: "another site's address in the text for agents",
+    edit: { [agents]: add("See https://convex-other.dev/reference/.") },
+    fails: [CHECK.agents],
+    says: ["convex-other.dev"],
   },
   {
     name: "an example page that is not built",
@@ -452,6 +496,67 @@ siteChecks("${SITE}", ({ pub }) => {
       const { failed, out } = await testSite(dir, [SITE], { REPO: repo });
       expect(failed).toEqual(Object.values(CHECK).sort());
       expect(out).toContain(message);
+    }
+  }, 60_000);
+
+  test("shared checks that are skipped, or left out by .only, fail the run", async () => {
+    const dir = siteCheckout(fixtureRepo(DOCS));
+    const imports = `import { describe, test } from "bun:test";
+import { siteChecks } from "../../scripts/site-checks";
+`;
+    for (const [text, message] of [
+      [
+        `describe.skip("s", () => siteChecks("${SITE}"));\ntest("one", () => {});\n`,
+        NOT_ALL_RUN(SITE),
+      ],
+      [
+        `siteChecks("${SITE}", () => {\n  test.only("one", () => {});\n});\n`,
+        ".only is disabled",
+      ],
+      [
+        `describe.only("s", () => siteChecks("${SITE}"));\ntest("one", () => {});\n`,
+        ".only is disabled",
+      ],
+    ]) {
+      write(dir, { [`sites/${SITE}/site.test.ts`]: imports + text });
+      const { code, out, left } = await testSite(dir, [SITE], {
+        REPO: "/nonexistent",
+        CI: "false",
+      });
+      expect({ text, code, left }).toEqual({ text, code: 1, left: [] });
+      expect(out).toContain(message);
+    }
+  });
+
+  test("an interrupted run stops its build and leaves no temp folder", async () => {
+    const repo = fixtureRepo(DOCS);
+    const dir = siteCheckout(repo);
+    for (const [signal, code] of [
+      ["SIGINT", 130],
+      ["SIGTERM", 143],
+    ] as const) {
+      const pidFile = join(tempDir(), "pid");
+      // stands in for a build that is under way
+      const hugo = join(tempDir(), "hugo");
+      writeFileSync(
+        hugo,
+        `#!/bin/sh\necho $$ > "${pidFile}.tmp" && mv "${pidFile}.tmp" "${pidFile}"\nexec sleep 60\n`,
+        { mode: 0o755 },
+      );
+      const tmp = tempDir();
+      const run = Bun.spawn([join(dir, "scripts/test-site.sh"), SITE], {
+        cwd: dir,
+        env: { ...process.env, HUGO: hugo, REPO: repo, TMPDIR: tmp },
+        stdout: "ignore",
+        stderr: "ignore",
+      });
+      while (!existsSync(pidFile) && run.exitCode === null) await Bun.sleep(20);
+      expect(readdirSync(tmp)).toHaveLength(1);
+      run.kill(signal);
+      expect({ signal, code: await run.exited }).toEqual({ signal, code });
+      expect(readdirSync(tmp)).toEqual([]);
+      const pid = Number(readFileSync(pidFile, "utf8"));
+      expect(() => process.kill(pid, 0)).toThrow("ESRCH");
     }
   }, 60_000);
 

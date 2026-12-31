@@ -15,7 +15,7 @@ import {
   expect,
   test,
 } from "bun:test";
-import { cpSync, existsSync, readFileSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import {
   agentsBlock,
@@ -24,10 +24,18 @@ import {
   referenceCounts,
   runOnFragments,
   sidebarLinks,
+  withoutComments,
 } from "./built-site";
 import { checkReference } from "./check-reference";
 import { parseReference, type Reference } from "./sites";
-import { copyShared, removeTempDirs, root, runBuild } from "./test-helpers";
+import {
+  copyShared,
+  homeFrontMatter,
+  removeTempDirs,
+  root,
+  runBuild,
+  siteWords,
+} from "./test-helpers";
 
 /** The built site. Only for use inside a test: it is built after the tests are registered. */
 export type Built = {
@@ -93,7 +101,7 @@ const meta = (html: string, name: string) =>
  */
 export function siteChecks(site: string, own?: (built: Built) => void): void {
   // scripts/test-site.sh sets SITE: a test file copied from another site must not check that one
-  const { SITE } = process.env;
+  const { SITE, SITE_CHECKS_RAN } = process.env;
   if (SITE && SITE !== site)
     throw new Error(`the tests of ${SITE} check ${JSON.stringify(site)}`);
 
@@ -113,6 +121,18 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       },
     };
     const { pub } = built;
+    /** the homepage as a reader gets it: a link that is commented out is not on it */
+    const homepage = () => withoutComments(pub("index.html"));
+
+    /** Registers a shared check; each one that has not run yet is in `waiting`. */
+    const waiting = new Set<string>();
+    const check = (name: string, run: () => void) => {
+      waiting.add(name);
+      test(name, () => {
+        waiting.delete(name);
+        run();
+      });
+    };
 
     beforeAll(() => {
       try {
@@ -129,67 +149,85 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       failure = new Error("not built: the first failure says why");
       throw error;
     });
-    afterAll(removeTempDirs);
-
-    test("the reference pages, and what each holds, are those in reference.json", () => {
-      expect(
-        countProblems(reference.pages, referenceCounts(built.dir)),
-      ).toEqual([]);
+    afterAll(() => {
+      removeTempDirs();
+      // the proof scripts/test-site.sh asks for: none when a check was skipped
+      if (SITE_CHECKS_RAN && waiting.size === 0)
+        writeFileSync(SITE_CHECKS_RAN, site);
     });
 
-    test("the reference sidebar lists the pages in the order of reference.json", () => {
-      const pages = Object.keys(reference.pages);
-      expect(pages.length).toBeGreaterThan(0);
-      expect(sidebarLinks(pub(`reference/${pages[0]}/index.html`))).toEqual([
-        "/get-started/",
-        "/reference/",
-        ...pages.map((name) => `/reference/${name}/`),
-      ]);
-    });
+    check(
+      "the reference pages, and what each holds, are those in reference.json",
+      () => {
+        expect(
+          countProblems(reference.pages, referenceCounts(built.dir)),
+        ).toEqual([]);
+      },
+    );
 
-    test("the reference pages have the reference layout", () => {
+    check(
+      "the reference sidebar lists the pages in the order of reference.json",
+      () => {
+        const pages = Object.keys(reference.pages);
+        expect(pages.length).toBeGreaterThan(0);
+        expect(sidebarLinks(pub(`reference/${pages[0]}/index.html`))).toEqual([
+          "/get-started/",
+          "/reference/",
+          ...pages.map((name) => `/reference/${name}/`),
+        ]);
+      },
+    );
+
+    check("the reference pages have the reference layout", () => {
       expect(checkReference(built.dir)).toEqual([]);
     });
 
-    test("no reference entry's search fragment runs on into the next entry", () => {
-      expect(runOnFragments(built.dir)).toEqual([]);
-    });
+    check(
+      "no reference entry's search fragment runs on into the next entry",
+      () => {
+        expect(runOnFragments(built.dir)).toEqual([]);
+      },
+    );
 
-    test("every internal link resolves", () => {
+    check("every internal link resolves", () => {
       const { code, out } = checkLinks(built.dir);
       expect(out).toStartWith("ok:");
       expect(code).toBe(0);
     });
 
-    test("the homepage's title, description and preview image are the site's own", () => {
-      const file = `sites/${site}/home/_index.md`;
-      const front = Bun.YAML.parse(
-        readFileSync(join(root, file), "utf8").split(/^---$/m)[1] ?? "",
-      ) as { title: string; description: string };
-      expect(front.title).toStartWith(`${site}: `);
-      expect(front.description).toBeString();
+    check(
+      "the homepage's title, description and preview image are the site's own",
+      () => {
+        const front = homeFrontMatter(site);
+        expect(front.title).toStartWith(`${site}: `);
+        expect(front.description).toBeString();
+        const { title = "", description = "" } = front;
 
-      const home = pub("index.html");
-      const titles = [...home.matchAll(/<title>([^<]*)<\/title>/g)];
-      expect(titles.map(([, title = ""]) => unescapeHtml(title))).toEqual([
-        front.title,
-      ]);
-      const image = `brand/${site}-og-light.png`;
-      for (const [name, value] of [
-        ["og:title", front.title],
-        ["twitter:title", front.title],
-        ["description", front.description],
-        ["og:description", front.description],
-        ["twitter:description", front.description],
-        ["og:image", `https://${domain}/${image}`],
-        ["twitter:image", `https://${domain}/${image}`],
-      ] as const)
-        expect([name, ...meta(home, name)]).toEqual([name, value]);
-      expect(existsSync(join(built.dir, image))).toBe(true);
-    });
+        const [head = ""] = homepage().split("</head>");
+        const titles = [...head.matchAll(/<title>([^<]*)<\/title>/g)];
+        expect(titles.map(([, text = ""]) => unescapeHtml(text))).toEqual([
+          title,
+        ]);
+        const alt = `${site}: ${siteWords(site).tagline}`;
+        const image = `brand/${site}-og-light.png`;
+        for (const [name, value] of [
+          ["og:title", title],
+          ["twitter:title", title],
+          ["description", description],
+          ["og:description", description],
+          ["twitter:description", description],
+          ["og:image", `https://${domain}/${image}`],
+          ["twitter:image", `https://${domain}/${image}`],
+          ["og:image:alt", alt],
+          ["twitter:image:alt", alt],
+        ] as const)
+          expect([name, ...meta(head, name)]).toEqual([name, value]);
+        expect(existsSync(join(built.dir, image))).toBe(true);
+      },
+    );
 
-    test("the homepage links the live demo once, in a new tab", () => {
-      const home = pub("index.html");
+    check("the homepage links the live demo once, in a new tab", () => {
+      const home = homepage();
       expect(home.match(/<a [^>]*>Live demo\s*<\/a>/g)).toEqual([
         expect.stringMatching(
           new RegExp(
@@ -203,8 +241,8 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       ]);
     });
 
-    test("the homepage links the npm package once, with the npm mark", () => {
-      const home = pub("index.html");
+    check("the homepage links the npm package once, with the npm mark", () => {
+      const home = homepage();
       expect(home.match(/<a class="vd-npm".*?<\/a>/gs)).toEqual([
         expect.stringMatching(
           new RegExp(
@@ -218,24 +256,37 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       ]);
     });
 
-    test("llms.txt: the text for agents names this package and a markdown copy that is built", () => {
-      const agents = agentsBlock(built.dir);
-      expect(agents).toContain(`\`${pkg}\``);
-      const packages = agents.match(/@sayedhfatimi\/[a-z0-9-]+/g);
-      expect([...new Set(packages)]).toEqual([pkg]);
-      expect(agents).not.toContain("{base}");
-      const example = agents
-        .split(`for example https://${domain}/`)[1]
-        ?.match(/^\S+?index\.md/)?.[0];
-      expect(example).toBeDefined();
-      expect([example, existsSync(join(built.dir, example ?? ""))]).toEqual([
-        example,
-        true,
-      ]);
+    check(
+      "llms.txt: the text for agents names this package and a markdown copy that is built",
+      () => {
+        const agents = agentsBlock(built.dir);
+        expect(agents).toContain(`\`${pkg}\``);
+        const sites = agents.matchAll(
+          /https?:\/\/(?:[a-z0-9-]+\.)*(convex-[a-z0-9-]+\.dev)\b/g,
+        );
+        expect([...new Set([...sites].map(([, name]) => name))]).toEqual([
+          domain,
+        ]);
+        expect(agents).not.toContain("{base}");
+        const example = agents
+          .split(`for example https://${domain}/`)[1]
+          ?.match(/^\S+?index\.md/)?.[0];
+        expect(example).toBeDefined();
+        expect([example, existsSync(join(built.dir, example ?? ""))]).toEqual([
+          example,
+          true,
+        ]);
+      },
+    );
+
+    check("llms.txt opens with the site's own description", () => {
+      expect(pub("llms.txt")).toStartWith(
+        `# ${site}\n\n> ${siteWords(site).description}\n\n`,
+      );
     });
 
     // one group: every top-level page sorts before the first section after Get started
-    test("llms.txt has one Docs group", () => {
+    check("llms.txt has one Docs group", () => {
       expect(pub("llms.txt").match(/^## Docs$/gm)).toEqual(["## Docs"]);
     });
 
