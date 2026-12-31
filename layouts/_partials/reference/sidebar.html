@@ -1,4 +1,4 @@
-{{- /* convex-secrets: the API reference's own sidebar, as the <li> items of one of sidebar.html's
+{{- /* site: the API reference's own sidebar, as the <li> items of one of sidebar.html's
        lists (the <ul> is sidebar.html's, with class vd-ref-side). In order:
          - with "mobile", the navbar's links first, since the mobile sidebar is also the menu:
            the main-menu entries Hextra's mobile sidebar keeps (not search, theme-toggle,
@@ -37,7 +37,7 @@
 {{- end -}}
 
 {{- with site.GetPage "/get-started" }}
-  {{- /* convex-secrets: vd-ref-back lets the stylesheet size this link without matching its href (the mobile navbar's Docs link shares it) */}}
+  {{- /* site: vd-ref-back lets the stylesheet size this link without matching its href (the mobile navbar's Docs link shares it) */}}
   <li class="vd-ref-back">{{ template "sidebar-item-link" dict "active" false "open" false "title" "‹ Docs" "link" .RelPermalink }}</li>
 {{- end -}}
 
@@ -67,7 +67,7 @@
   {{- end -}}
 {{- end -}}
 
-{{- /* convex-secrets: the entries under a list of headings, depth first, as a flat slice of
+{{- /* site: the entries under a list of headings, depth first, as a flat slice of
        (dict "id" "level" "label"): each heading whose title is only a code name, the label
        that name as plain text. */ -}}
 {{- define "_partials/inline/vd-ref-entries.html" -}}

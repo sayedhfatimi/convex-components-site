@@ -1,4 +1,4 @@
-{{- /* convex-secrets: the page's HTML for single.html and list.html. Pages outside the reference
+{{- /* site: the page's HTML for single.html and list.html. Pages outside the reference
        section get .Content untouched. On a reference page the built HTML is rewritten (the
        markdown, and so the index.md copies and llms*.txt, stay as written):
          1. a `**Label:**` paragraph becomes <p class="vd-label" data-label="Label">Label</p>,
@@ -17,9 +17,9 @@
   {{- $s = replaceRE (printf `<p><strong>%s:</strong></p>` $label) `<p class="vd-label" data-label="${1}">${1}</p>` $s -}}
   {{- $s = replaceRE (printf `<p><strong>%s:</strong>\s*` $label) `<p class="vd-label" data-label="${1}">${1}</p><p>` $s -}}
 
-  {{- /* convex-secrets: rows only on the entry pages, not on the section landing page */ -}}
+  {{- /* site: rows only on the entry pages, not on the section landing page */ -}}
   {{- if not .IsSection -}}
-    {{- /* convex-secrets: a default's text may hold a decimal point (".", then a digit: default 1.5.);
+    {{- /* site: a default's text may hold a decimal point (".", then a digit: default 1.5.);
            the type stays on one line, so an unclosed paren can't run on across tags and lines */ -}}
     {{- $param := `^<code>([^<]+)</code> \(((?:[^()\n]|\([^()\n]*\))*?)\)(\.|:|, required\.|, required:|, optional\.|, optional:|, required inside the object:|, required by the signature\.|, default (?:[^.:<]|\.[0-9])*(?:<code>[^<]*</code>)?[.:])` -}}
     {{- $defaults := `^\s*Defaults to (<code>[^<]*</code>|(?:[^.<]|\.[0-9]){1,40})\.` -}}
