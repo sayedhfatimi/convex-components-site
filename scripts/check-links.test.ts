@@ -601,8 +601,6 @@ describe("reference layout", () => {
 
     // each entry's search fragment stops at its own end, never running on into the next
     // entry's name (what happens when the heading marker is missed)
-    // each entry's search fragment stops at its own end, never running on into the next
-    // entry's name (what happens when the heading marker is missed)
     expect(
       searchIndex(dir)["/reference/checks/"]?.data["require#require"],
     ).toEndWith("See also: Grants, Get started.");
