@@ -17,15 +17,20 @@ import { dirname, join } from "node:path";
 const DIR = join(import.meta.dir, "../.github/workflows");
 const ENVIRONMENT = "cloudflare-production";
 
+/** Any way to reach a secret: secrets.X, secrets['X'], toJSON(secrets), `secrets: inherit`. */
+const SECRETS = /\bsecrets\b/i;
+
 /** A GitHub expression, as the workflows spell it. */
 const gh = (expression: string) => `\${{ ${expression} }}`;
 
 type Step = {
   name?: string;
   id?: string;
+  if?: string;
   uses?: string;
   run?: string;
   with?: Record<string, unknown>;
+  "continue-on-error"?: unknown;
   env?: Record<string, unknown>;
 };
 type Job = {
@@ -38,6 +43,7 @@ type Job = {
   concurrency?: unknown;
   permissions?: unknown;
   outputs?: Record<string, string>;
+  "continue-on-error"?: unknown;
   strategy?: { "fail-fast"?: boolean; matrix?: Record<string, unknown> };
   env?: Record<string, unknown>;
   steps?: Step[];
@@ -124,11 +130,10 @@ describe("every workflow", () => {
 
   test("uses a secret only in a job of the production environment", () => {
     // a preview reads the environment's token but is not recorded as a deployment
-    const using = jobs.filter(({ job }) =>
-      JSON.stringify(job).includes("secrets."),
-    );
+    const using = jobs.filter(({ job }) => SECRETS.test(JSON.stringify(job)));
     expect(using.map(({ file, name }) => [file, name])).toEqual([
       ["deploy-site.yml", "deploy"],
+      ["deploy.yml", "site"], // only passes them on: `secrets: inherit`
       ["preview.yml", "preview"],
     ]);
     expect(
@@ -140,6 +145,26 @@ describe("every workflow", () => {
       ["preview.yml", "preview", { name: ENVIRONMENT, deployment: false }],
     ]);
   });
+});
+
+test("every output that is read is one that is written", () => {
+  for (const { file, workflow, name, job } of jobs) {
+    const text = JSON.stringify(job);
+    for (const [ref, id, output] of text.matchAll(
+      /\bsteps\.([\w-]+)\.outputs\.([\w-]+)/g,
+    )) {
+      const step = job.steps?.find((s) => s.id === id);
+      const written = step?.run?.includes(`echo "${output}=`) ?? false;
+      expect([file, name, ref, written]).toEqual([file, name, ref, true]);
+    }
+    for (const [ref, id, output] of text.matchAll(
+      /\bneeds\.([\w-]+)\.outputs\.([\w-]+)/g,
+    )) {
+      const written =
+        job.needs === id && output in (workflow.jobs[id].outputs ?? {});
+      expect([file, name, ref, written]).toEqual([file, name, ref, true]);
+    }
+  }
 });
 
 describe("wrangler", () => {
@@ -204,9 +229,10 @@ describe("one site never stops another", () => {
     }
   });
 
-  test("an empty list skips the matrix, which GitHub would reject", () => {
-    for (const { job, list } of matrixJobs())
-      expect(job.if).toBe(`needs.${list}.outputs.sites != '[]'`);
+  test("an empty list to deploy skips the matrix, which GitHub would reject", () => {
+    expect(workflows["deploy.yml"].jobs.site.if).toBe(
+      "needs.list.outputs.sites != '[]'",
+    );
   });
 
   test("the deploy queue is per site, and only a run that deploys joins it", () => {
@@ -236,6 +262,109 @@ describe("one site never stops another", () => {
     expect(workflows["deploy-site.yml"].jobs.deploy.if).toBe(
       "needs.check.outputs.deploy == 'true'",
     );
+  });
+});
+
+/** The named steps of a job, each as [name, what it runs], for the names given. */
+function runs(job: Job, ...names: string[]) {
+  return (job.steps ?? [])
+    .filter((step) => names.includes(step.name ?? ""))
+    .map((step) => [step.name, step.run?.trim()]);
+}
+
+describe("ci.yml", () => {
+  const ci = workflows["ci.yml"];
+
+  test("starts on pushes and pull requests only", () => {
+    // pull_request_target would run a fork's code with this repository's rights
+    expect(ci.on).toEqual({ push: null, pull_request: null });
+  });
+
+  test("reaches no secret", () => {
+    expect(readFileSync(join(DIR, "ci.yml"), "utf8")).not.toMatch(SECRETS);
+  });
+
+  test("checks the links, the reference layout and the tests of each site", () => {
+    expect(
+      runs(
+        ci.jobs.site,
+        "Check links",
+        "Check the API reference layout",
+        "Test the site",
+      ),
+    ).toEqual([
+      ["Check links", "bun scripts/check-links.ts public"],
+      [
+        "Check the API reference layout",
+        "bun scripts/check-reference.ts public",
+      ],
+      ["Test the site", 'scripts/test-site.sh "$SITE"'],
+    ]);
+  });
+
+  test("no failure is let through and no step is skipped", () => {
+    for (const job of Object.values(ci.jobs))
+      for (const part of [job, ...(job.steps ?? [])]) {
+        expect(part).not.toHaveProperty("continue-on-error");
+        expect(part).not.toHaveProperty("if");
+      }
+  });
+});
+
+describe("deploy-site.yml", () => {
+  const { check, deploy } = workflows["deploy-site.yml"].jobs;
+
+  test("the link check stops the deploy, and the reference check only warns", () => {
+    expect(
+      runs(
+        deploy,
+        "Build from the tag",
+        "Check version.txt",
+        "Check links",
+        "Check the API reference layout",
+        "Deploy",
+      ).map(([name]) => name),
+    ).toEqual([
+      "Build from the tag",
+      "Check version.txt",
+      "Check links",
+      "Check the API reference layout",
+      "Deploy",
+    ]);
+    expect(runs(deploy, "Check links")).toEqual([
+      ["Check links", "bun scripts/check-links.ts public"],
+    ]);
+    const lenient = [
+      check,
+      deploy,
+      ...(check.steps ?? []),
+      ...(deploy.steps ?? []),
+    ]
+      .filter((part) => part["continue-on-error"] !== undefined)
+      .map((part) => [(part as Step).name, part["continue-on-error"]]);
+    expect(lenient).toEqual([["Check the API reference layout", true]]);
+    // an `if:` could run a step after a failure, or skip a check
+    for (const step of deploy.steps ?? [])
+      expect(step).not.toHaveProperty("if");
+  });
+
+  test("the check hands the version it resolved to the comparison and the deploy", () => {
+    const decide = check.steps?.find((s) => s.id === "decide");
+    expect(decide?.env).toEqual({
+      EVENT: gh("github.event_name"),
+      PUBLISHED: gh("steps.version.outputs.published"),
+      VERSION: gh("steps.version.outputs.version"),
+    });
+    expect(check.outputs).toEqual({
+      deploy: gh("steps.decide.outputs.deploy"),
+      tag: gh("steps.version.outputs.tag"),
+      version: gh("steps.version.outputs.version"),
+    });
+    expect(deploy.needs).toBe("check");
+    expect(deploy.env).toMatchObject({
+      TAG: gh("needs.check.outputs.tag"),
+      VERSION: gh("needs.check.outputs.version"),
+    });
   });
 });
 
@@ -376,7 +505,9 @@ describe("the shell steps", () => {
       const out = list("echo '[]'");
       expect(out.code).toBe(0);
       expect(out.output).toEqual({ sites: "[]" });
-      expect(out.summary).toContain("AUTO_DEPLOY_SITES");
+      expect(out.summary).toContain(
+        "None of the names in the repository variable `AUTO_DEPLOY_SITES` is a site, or this push touched none of the sites it names.",
+      );
     });
 
     test("a refused request fails the job", () => {
@@ -393,16 +524,31 @@ describe("the shell steps", () => {
     });
   });
 
-  test("ci.yml's list passes on every site", () => {
-    const out = run(
-      "ci.yml",
-      "sites",
-      "List the sites",
-      { "bin/bun": sh(`[ "$*" = "scripts/sites.ts list" ] && echo '["a"]'`) },
-      {},
-    );
-    expect(out.code).toBe(0);
-    expect(out.output).toEqual({ sites: '["a"]' });
+  describe("ci.yml's list", () => {
+    const list = (sites: string) =>
+      run(
+        "ci.yml",
+        "sites",
+        "List the sites",
+        {
+          "bin/bun": sh(
+            `[ "$*" = "scripts/sites.ts list" ] || exit 9\necho '${sites}'`,
+          ),
+        },
+        {},
+      );
+
+    test("passes on every site", () => {
+      const out = list('["a"]');
+      expect(out.code).toBe(0);
+      expect(out.output).toEqual({ sites: '["a"]' });
+    });
+
+    test("fails when there is no site, so a run that built none is never green", () => {
+      const out = list("[]");
+      expect(out.code).toBe(1);
+      expect(out.log).toContain("::error::no site to check");
+    });
   });
 
   describe("deploy-site.yml's check", () => {

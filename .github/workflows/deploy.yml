@@ -64,7 +64,7 @@ jobs:
           if [ "$sites" = "[]" ]; then
             {
               echo "### No site to deploy"
-              echo "The repository variable \`AUTO_DEPLOY_SITES\` lists no site, or this push touched none of the listed ones."
+              echo "None of the names in the repository variable \`AUTO_DEPLOY_SITES\` is a site, or this push touched none of the sites it names."
               echo "To deploy one that isn't listed, run this workflow by hand with its name."
             } >> "$GITHUB_STEP_SUMMARY"
           else

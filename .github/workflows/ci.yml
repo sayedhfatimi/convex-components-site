@@ -4,6 +4,7 @@
 # Worker config (a wrangler dry run, no credentials), and runs its tests.
 # A component that isn't on npm yet (resolve-version.sh exits 3) is built from PRE_RELEASE_REF
 # instead, with a notice. Any other resolve-version failure (registry error, no tag) fails its job.
+# With no site in sites/ the run fails: a check of nothing is never green.
 name: ci
 
 on:
@@ -77,12 +78,14 @@ jobs:
         id: list
         run: |
           sites=$(bun scripts/sites.ts list)
+          if [ "$sites" = "[]" ]; then
+            echo "::error::no site to check: sites/ has no folder"
+            exit 1
+          fi
           echo "sites=$sites" | tee -a "$GITHUB_OUTPUT"
 
   site:
     needs: sites
-    # GitHub rejects an empty matrix
-    if: needs.sites.outputs.sites != '[]'
     strategy:
       fail-fast: false
       matrix:
