@@ -72,7 +72,7 @@ export const NAV: Record<string, { title: string; weight: number }> = {
 export function siteFolder(name: string): Record<string, string> {
   return {
     [`sites/${name}/hugo.toml`]: `[params]
-  tagline = "Examples for Convex."
+  tagline = "Examples for Convex, any shape."
   description = "Examples for Convex, any shape. A component made up for these tests."
   beaconToken = "${BEACON_TOKEN}"
   [params.navbar.logo]

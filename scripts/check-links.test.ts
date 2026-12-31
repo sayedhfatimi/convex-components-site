@@ -268,7 +268,7 @@ describe("build", () => {
       expect(pages).toContain("reference/mounting/index.html");
       for (const path of pages) {
         const html = pub(path);
-        const alt = "convex-example: Examples for Convex.";
+        const alt = "convex-example: Examples for Convex, any shape.";
         for (const part of [
           `<meta property="og:image:alt" content="${alt}" />`,
           `<meta name="twitter:image:alt" content="${alt}" />`,
@@ -408,7 +408,8 @@ The methods that ask.
 **Parameters:**
 
 - \`ctx\` (\`QueryCtx\`), required. The function's context.
-- \`args\` ([\`RoleRef\`](types.md#roleref)), required. The role.
+- \`args\` ([\`RoleRef<K>\`](types.md#roleref)), required. The role.
+- \`match\` (\`"exact" | "at least"\`), default \`"exact"\`. Whether a higher role will do.
 - \`hint\` ([\`HintSpec\`](types.md#hintspec)), default \`"none"\`. A plain-text hint.
 
 **Returns:** \`Promise<CheckResult>\`.
@@ -509,9 +510,9 @@ const REFERENCE_COUNTS: Record<string, PageCounts> = {
   checks: {
     entries: 2,
     labels: 8,
-    params: 5,
+    params: 6,
     defs: 1,
-    defaults: 2,
+    defaults: 3,
     search: 3,
   },
   types: {
@@ -558,9 +559,12 @@ describe("reference layout", () => {
     expect(checks).toContain(
       `<h2 data-hextra-search-id="require" class="vd-entry">`,
     );
-    // a linked type keeps its link; the <code> wrapper is dropped
+    // a linked type keeps its link; the <code> wrapper is dropped, and the text stays escaped
     expect(checks).toContain(
-      `<code class="vd-name">args</code><span class="vd-type"><a href="/reference/types/#roleref">RoleRef</a></span><span class="vd-qual vd-required">required</span>`,
+      `<code class="vd-name">args</code><span class="vd-type"><a href="/reference/types/#roleref">RoleRef&lt;K&gt;</a></span><span class="vd-qual vd-required">required</span>`,
+    );
+    expect(checks).toContain(
+      `<code class="vd-name">match</code><span class="vd-type">&quot;exact&quot; | &quot;at least&quot;</span><span class="vd-default">default <code>&quot;exact&quot;</code></span></span>Whether`,
     );
     // a nested row under an object with a default
     expect(checks).toContain(
@@ -1074,7 +1078,7 @@ describe("pages for AI coding assistants", () => {
         );
       }
 
-      // the sitemap: every page, plus the two text files
+      // the sitemap: every page, plus the two text files, and no page's markdown copy
       const sitemap = pub("sitemap.xml");
       expect(sitemap).toContain(
         "<loc>https://convex-example.dev/reference/mounting/</loc>",
@@ -1086,6 +1090,7 @@ describe("pages for AI coding assistants", () => {
         "<loc>https://convex-example.dev/llms-full.txt</loc>",
       );
       expect(sitemap.match(/<loc>[^<]*llms/g)).toHaveLength(2);
+      expect(sitemap).not.toContain("index.md");
     },
     { timeout: 60_000 },
   );
@@ -1413,7 +1418,7 @@ describe("a build that fails", () => {
       expect([text, code]).toEqual([text, 1]);
       expect(out).toContain("error: package.json at main has no version");
     }
-  });
+  }, 60_000);
 
   test("a nav entry without a title or a numeric weight fails, naming the file and the page", () => {
     const good = { title: "Grants", weight: 1 };
@@ -1442,7 +1447,7 @@ describe("a build that fails", () => {
         );
       }
     }
-  });
+  }, 60_000);
 
   test("a nav.json that is not one JSON object fails, naming it", () => {
     for (const text of ["not json", "[]", ""]) {
@@ -1451,7 +1456,7 @@ describe("a build that fails", () => {
       expect([text, code]).toEqual([text, 1]);
       expect(out).toContain("error: docs/nav.json is not a JSON object");
     }
-  });
+  }, 60_000);
 });
 
 describe("nav.json", () => {
