@@ -1,0 +1,10 @@
+# What convex-access.dev says of itself. Its name, addresses, brand files and menu follow from
+# this folder's name and the built docs (scripts/build.sh).
+[params]
+  # after the title in the link preview image's alt text
+  tagline = "Access for Convex, any sign-in."
+  description = "Access for Convex, any sign-in. Roles, memberships, invitations, time-limited grants and an audit trail for Convex, with Clerk, WorkOS, Convex Auth or your own sign-in."
+  # Cloudflare Web Analytics; not a secret, it is in the live pages' HTML
+  beaconToken = "2de3d451716241a98a6d9cdd1742751f"
+  [params.navbar.logo]
+    width = 159 # the lockup is 477.73×96, shown 32 high

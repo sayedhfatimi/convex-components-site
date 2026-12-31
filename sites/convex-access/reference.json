@@ -1,0 +1,109 @@
+{
+  "commit": "ba7b83f17b26d5254b0f9fc8b69fc598d337ef64",
+  "pages": {
+    "access-client": {
+      "entries": 12,
+      "labels": 25,
+      "params": 12,
+      "defs": 6,
+      "defaults": 0,
+      "search": 13
+    },
+    "policy": {
+      "entries": 14,
+      "labels": 13,
+      "params": 18,
+      "defs": 8,
+      "defaults": 2,
+      "search": 15
+    },
+    "checks": {
+      "entries": 12,
+      "labels": 24,
+      "params": 11,
+      "defs": 17,
+      "defaults": 0,
+      "search": 13
+    },
+    "members": {
+      "entries": 16,
+      "labels": 37,
+      "params": 30,
+      "defs": 28,
+      "defaults": 0,
+      "search": 17
+    },
+    "invitations": {
+      "entries": 10,
+      "labels": 21,
+      "params": 29,
+      "defs": 27,
+      "defaults": 1,
+      "search": 11
+    },
+    "grants": {
+      "entries": 7,
+      "labels": 18,
+      "params": 19,
+      "defs": 13,
+      "defaults": 1,
+      "search": 8
+    },
+    "audit": {
+      "entries": 4,
+      "labels": 5,
+      "params": 3,
+      "defs": 10,
+      "defaults": 0,
+      "search": 5
+    },
+    "system": {
+      "entries": 23,
+      "labels": 76,
+      "params": 70,
+      "defs": 51,
+      "defaults": 2,
+      "search": 24
+    },
+    "adapters": {
+      "entries": 12,
+      "labels": 19,
+      "params": 9,
+      "defs": 6,
+      "defaults": 4,
+      "search": 13
+    },
+    "record-level": {
+      "entries": 5,
+      "labels": 4,
+      "params": 4,
+      "defs": 3,
+      "defaults": 0,
+      "search": 6
+    },
+    "errors": {
+      "entries": 3,
+      "labels": 2,
+      "params": 2,
+      "defs": 6,
+      "defaults": 0,
+      "search": 4
+    },
+    "mounting": {
+      "entries": 2,
+      "labels": 4,
+      "params": 1,
+      "defs": 0,
+      "defaults": 0,
+      "search": 3
+    },
+    "testing": {
+      "entries": 2,
+      "labels": 6,
+      "params": 2,
+      "defs": 3,
+      "defaults": 1,
+      "search": 3
+    }
+  }
+}
