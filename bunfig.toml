@@ -1,3 +1,4 @@
-# Tests live in scripts/; src/ is a convex-secrets clone with test files of its own.
+# `bun test` runs the engine's tests, in scripts/; src/ is a component's clone with test files of
+# its own.
 [test]
 root = "scripts"
