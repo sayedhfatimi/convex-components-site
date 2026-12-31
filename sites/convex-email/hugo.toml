@@ -1,0 +1,10 @@
+# What convex-email.dev says of itself. Its name, addresses, brand files and menu follow from
+# this folder's name and the built docs (scripts/build.sh).
+[params]
+  # after the title in the link preview image's alt text
+  tagline = "Email for Convex, both ways."
+  description = "Email for Convex, both ways. Send and receive email in Convex, on Resend or Amazon SES: inboxes, support desks and reply-by-email in your app."
+  # Cloudflare Web Analytics; not a secret, it is in the live pages' HTML
+  beaconToken = "a8d581fbc2b44cf48b3cf5ebceaab9ca"
+  [params.navbar.logo]
+    width = 146 # the lockup is 438×96, shown 32 high

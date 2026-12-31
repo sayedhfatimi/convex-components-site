@@ -1,0 +1,85 @@
+{
+  "commit": "e790d05b6a53ec852a5a354ceb11be754bda230f",
+  "pages": {
+    "email-client": {
+      "entries": 14,
+      "labels": 15,
+      "params": 7,
+      "defs": 5,
+      "defaults": 1,
+      "search": 16
+    },
+    "mounting": {
+      "entries": 2,
+      "labels": 4,
+      "params": 1,
+      "defs": 0,
+      "defaults": 0,
+      "search": 3
+    },
+    "sending": {
+      "entries": 9,
+      "labels": 53,
+      "params": 58,
+      "defs": 39,
+      "defaults": 4,
+      "search": 10
+    },
+    "inbound": {
+      "entries": 5,
+      "labels": 29,
+      "params": 19,
+      "defs": 11,
+      "defaults": 0,
+      "search": 7
+    },
+    "suppressions-and-unsubscribes": {
+      "entries": 7,
+      "labels": 23,
+      "params": 32,
+      "defs": 1,
+      "defaults": 0,
+      "search": 8
+    },
+    "http-handlers": {
+      "entries": 3,
+      "labels": 16,
+      "params": 10,
+      "defs": 8,
+      "defaults": 3,
+      "search": 4
+    },
+    "hooks": {
+      "entries": 4,
+      "labels": 25,
+      "params": 5,
+      "defs": 9,
+      "defaults": 0,
+      "search": 5
+    },
+    "housekeeping": {
+      "entries": 1,
+      "labels": 7,
+      "params": 4,
+      "defs": 3,
+      "defaults": 1,
+      "search": 2
+    },
+    "types": {
+      "entries": 26,
+      "labels": 34,
+      "params": 30,
+      "defs": 2,
+      "defaults": 0,
+      "search": 27
+    },
+    "testing": {
+      "entries": 2,
+      "labels": 6,
+      "params": 2,
+      "defs": 3,
+      "defaults": 1,
+      "search": 3
+    }
+  }
+}
