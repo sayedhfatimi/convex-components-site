@@ -2,53 +2,43 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import {
   cpSync,
   existsSync,
-  mkdirSync,
-  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join, relative } from "node:path";
+import { join, relative } from "node:path";
+import {
+  agentsBlock,
+  checkLinks,
+  labelTotals,
+  referenceCounts,
+  runOnFragments,
+  searchIndex,
+  sidebarLinks,
+  sidebarList,
+} from "./built-site";
 import { checkReference } from "./check-reference";
 import { listSites, type PageCounts } from "./sites";
+import {
+  BEACON_TOKEN,
+  build,
+  checkout,
+  type Env,
+  fixture,
+  fixtureRepo,
+  git,
+  NAV,
+  removeTempDirs,
+  root,
+  runBuild,
+  SITE,
+  siteFolder,
+  tempDir,
+  write,
+} from "./test-helpers";
 
-const root = join(import.meta.dir, "..");
-const temps: string[] = [];
-afterAll(() => {
-  for (const dir of temps) rmSync(dir, { recursive: true, force: true });
-});
-
-function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "site-test-"));
-  temps.push(dir);
-  return dir;
-}
-
-function write(dir: string, files: Record<string, string | Uint8Array>) {
-  for (const [path, contents] of Object.entries(files)) {
-    mkdirSync(dirname(join(dir, path)), { recursive: true });
-    writeFileSync(join(dir, path), contents);
-  }
-}
-
-/** Writes `files` (path → contents) under a fresh temp dir and returns the dir. */
-function fixture(files: Record<string, string | Uint8Array>): string {
-  const dir = tempDir();
-  write(dir, files);
-  return dir;
-}
-
-function checkLinks(dir: string) {
-  const run = Bun.spawnSync(["bun", "scripts/check-links.ts", dir], {
-    cwd: root,
-  });
-  return {
-    code: run.exitCode,
-    out: run.stdout.toString() + run.stderr.toString(),
-  };
-}
+afterAll(removeTempDirs);
 
 const page = (body: string) =>
   `<!doctype html><html><body>${body}</body></html>`;
@@ -107,99 +97,6 @@ describe("check-links", () => {
     expect(code).toBe(0);
   });
 });
-
-/** the made-up component every engine test builds */
-const SITE = "convex-example";
-const BEACON_TOKEN = "t0ken";
-const SHARED_FILES = [
-  "hugo.toml",
-  "layouts",
-  "scripts",
-  "themes",
-  "assets",
-  "static",
-];
-
-/** the title and weight of every docs page the fixtures use, in sidebar order */
-const NAV: Record<string, { title: string; weight: number }> = {
-  "get-started/README.md": { title: "Get started", weight: 10 },
-  "set-up.md": { title: "Set-up", weight: 20 },
-  "grants.md": { title: "Lending a role", weight: 30 },
-  "errors.md": { title: "Errors", weight: 40 },
-  "guides/README.md": { title: "Guides", weight: 100 },
-  "guides/support.md": { title: "Support access", weight: 110 },
-  "reference/README.md": { title: "API reference", weight: 300 },
-  "reference/client.md": { title: "Example client", weight: 310 },
-  "reference/mounting.md": { title: "Mounting", weight: 320 },
-  "reference/checks.md": { title: "Checks", weight: 330 },
-  "reference/types.md": { title: "Types", weight: 340 },
-};
-
-/** A site folder, by path: what `sites/<name>/` holds. */
-function siteFolder(name: string): Record<string, string> {
-  return {
-    [`sites/${name}/hugo.toml`]: `[params]
-  tagline = "Examples for Convex."
-  description = "Examples for Convex, any shape. A component made up for these tests."
-  beaconToken = "${BEACON_TOKEN}"
-  [params.navbar.logo]
-    width = 123
-`,
-    [`sites/${name}/home/_index.md`]: `---
-title: "${name}: Examples for Convex"
-description: "The homepage's own description."
-layout: hextra-home
----
-
-Examples.
-`,
-    [`sites/${name}/agents.md`]: `For agents: the package is \`@sayedhfatimi/${name}\`. {base}reference/ is the exact contract. Every page has a markdown copy, for example {base}reference/mounting/index.md.\n`,
-    [`sites/${name}/nav.json`]: JSON.stringify(NAV),
-  };
-}
-
-/**
- * A temp copy of the shared files with the made-up component's site folder and no real site, so
- * the repo's own build inputs and outputs are never touched. `files` (path → contents) are
- * written over it.
- */
-function checkout(files: Record<string, string> = {}): string {
-  const dir = tempDir();
-  for (const name of SHARED_FILES)
-    cpSync(join(root, name), join(dir, name), { recursive: true });
-  write(dir, { ...siteFolder(SITE), ...files });
-  return dir;
-}
-
-type Env = Record<string, string | undefined>;
-
-/** Runs scripts/build.sh in `site` (a checkout()), for convex-example unless `env` says otherwise. */
-function runBuild(site: string, env: Env) {
-  const pinned = join(root, ".bin/hugo");
-  const run = Bun.spawnSync([join(site, "scripts/build.sh")], {
-    cwd: site,
-    env: {
-      ...process.env,
-      HUGO: existsSync(pinned) ? pinned : process.env.HUGO,
-      SITE,
-      REF: undefined,
-      REPO: undefined,
-      PREVIEW_BASE_URL: undefined,
-      HUGO_CF_BEACON: undefined,
-      ...env,
-    },
-  });
-  return {
-    code: run.exitCode,
-    out: run.stdout.toString() + run.stderr.toString(),
-    site,
-    pub: (path: string) => readFileSync(join(site, "public", path), "utf8"),
-  };
-}
-
-/** Builds in a fresh checkout(). */
-const build = (env: Env, files: Record<string, string> = {}) =>
-  runBuild(checkout(files), env);
 
 /** Every file under `dir`, by path, with its contents. */
 function tree(dir: string): Record<string, string> {
@@ -642,35 +539,10 @@ describe("reference layout", () => {
     expect(built.code).toBe(0);
     expect(checkReference(join(built.site, "public"))).toEqual([]);
 
-    const index = readdirSync(join(built.site, "public")).find((name) =>
-      /search-data.*\.json$/.test(name),
-    );
-    const search: Record<string, { data: Record<string, string> }> = JSON.parse(
-      pub(index ?? "missing-search-index.json"),
-    );
-
     // every count, page by page, so a change in the templates shows up here
-    const counted: Record<string, PageCounts> = {};
-    for (const name of Object.keys(REFERENCE_COUNTS)) {
-      const html = pub(`reference/${name}/index.html`);
-      const n = (re: RegExp) => (html.match(re) ?? []).length;
-      counted[name] = {
-        entries: n(/<h[23] [^>]*class="vd-entry"/g),
-        labels: n(/<p class="vd-label"/g),
-        params: n(/<li class="vd-row">/g),
-        defs: n(/<li class="vd-row vd-def">/g),
-        defaults: n(/<span class="vd-default">/g),
-        search: Object.keys(search[`/reference/${name}/`]?.data ?? {}).length,
-      };
-    }
-    expect(counted).toEqual(REFERENCE_COUNTS);
-    const labels: Record<string, number> = {};
-    for (const name of Object.keys(REFERENCE_COUNTS))
-      for (const [, label = ""] of pub(`reference/${name}/index.html`).matchAll(
-        /<p class="vd-label" data-label="([^"]*)"/g,
-      ))
-        labels[label] = (labels[label] ?? 0) + 1;
-    expect(labels).toEqual({
+    const dir = join(built.site, "public");
+    expect(referenceCounts(dir)).toEqual(REFERENCE_COUNTS);
+    expect(labelTotals(dir)).toEqual({
       Parameters: 3,
       Returns: 3,
       Errors: 1,
@@ -729,39 +601,18 @@ describe("reference layout", () => {
 
     // each entry's search fragment stops at its own end, never running on into the next
     // entry's name (what happens when the heading marker is missed)
-    expect(search["/reference/checks/"]?.data["require#require"]).toEndWith(
-      "See also: Grants, Get started.",
-    );
-    const runOn: string[] = [];
-    for (const [url, { data }] of Object.entries(search)) {
-      if (!url.startsWith("/reference/")) continue;
-      const titles = Object.keys(data).map((key) => key.split("#")[1]);
-      for (const [key, text] of Object.entries(data))
-        if (titles.some((title) => title && text.endsWith(`\n${title}`)))
-          runOn.push(`${url} ${key}`);
-    }
-    expect(runOn).toEqual([]);
+    // each entry's search fragment stops at its own end, never running on into the next
+    // entry's name (what happens when the heading marker is missed)
+    expect(
+      searchIndex(dir)["/reference/checks/"]?.data["require#require"],
+    ).toEndWith("See also: Grants, Get started.");
+    expect(runOnFragments(dir)).toEqual([]);
 
     const md = pub("reference/checks/index.md");
     expect(md).toContain("**Parameters:**");
     expect(md).not.toContain(`class="vd-`); // the site's classes stay out of the markdown copy
   });
 
-  /** The sidebar's `<ul>` whose class list has `cls`, nested lists and all. */
-  function sidebarList(html: string, cls: string): string {
-    const open = new RegExp(`<ul class="[^"]*(?:^|\\s)${cls}(?:\\s|")`).exec(
-      html,
-    );
-    if (!open) return "";
-    const tags = /<ul[\s>]|<\/ul>/g;
-    tags.lastIndex = open.index + 1;
-    let depth = 1;
-    for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
-      depth += tag[0] === "</ul>" ? -1 : 1;
-      if (depth === 0) return html.slice(open.index, tag.index + 5);
-    }
-    return "";
-  }
   /** The opening `<a …>` tag that links to `href`. */
   const anchor = (html: string, href: string) =>
     new RegExp(`<a\\s[^>]*href="${href}"[^>]*>`).exec(html)?.[0] ?? "";
@@ -779,16 +630,14 @@ describe("reference layout", () => {
       /href="\/reference\/"[^>]*>\s*<span[^>]*>Overview</,
     );
     // Overview, then the pages in nav.json order (not the alphabet's), and nothing else
-    expect([...desktop.matchAll(/href="(\/[^"]*)"/g)].map((m) => m[1])).toEqual(
-      [
-        "/get-started/",
-        "/reference/",
-        "/reference/client/",
-        "/reference/mounting/",
-        "/reference/checks/",
-        "/reference/types/",
-      ],
-    );
+    expect(sidebarLinks(checks)).toEqual([
+      "/get-started/",
+      "/reference/",
+      "/reference/client/",
+      "/reference/mounting/",
+      "/reference/checks/",
+      "/reference/types/",
+    ]);
     // every entry of the page, in order
     expect(desktop).toMatch(/href="#require"[^>]*>\s*<code>require<\/code>/);
     expect(desktop).toMatch(/href="#report"[^>]*>\s*<code>report<\/code>/);
@@ -862,7 +711,7 @@ describe("reference layout", () => {
 
     // the agent block: everything between the summary and the first section
     const llms = pub("llms.txt");
-    const agents = llms.slice(0, llms.indexOf("\n## "));
+    const agents = agentsBlock(join(built.site, "public"));
     expect(agents).toContain(
       "\n\nFor agents: the package is `@sayedhfatimi/convex-example`. https://convex-example.dev/reference/ is the exact contract. Every page has a markdown copy, for example https://convex-example.dev/reference/mounting/index.md.\n\n",
     );
@@ -1280,33 +1129,6 @@ describe("homepage use cases", () => {
     { timeout: 60_000 },
   );
 });
-
-/** Runs git in `repo` as a throwaway identity; throws when git fails. */
-function git(repo: string, ...args: string[]): string {
-  const run = Bun.spawnSync(
-    ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", ...args],
-    { cwd: repo },
-  );
-  if (run.exitCode !== 0)
-    throw new Error(`git ${args.join(" ")}: ${run.stderr.toString()}`);
-  return run.stdout.toString();
-}
-
-/** A one-commit git repo (branch `main`) shaped like convex-example, plus `files`. */
-function fixtureRepo(
-  files: Record<string, string | Uint8Array>,
-  version = "9.9.9",
-): string {
-  const repo = fixture({
-    "package.json": `{ "version": "${version}" }\n`,
-    "CHANGELOG.md": "# Changelog\n",
-    ...files,
-  });
-  git(repo, "init", "--quiet", "--initial-branch=main");
-  git(repo, "add", ".");
-  git(repo, "commit", "--quiet", "-m", "fixture");
-  return repo;
-}
 
 /** Commits `files` on a new branch `name` off main, then returns to main. */
 function branchWith(repo: string, name: string, files: Record<string, string>) {
