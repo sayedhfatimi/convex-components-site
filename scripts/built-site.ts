@@ -1,9 +1,10 @@
 // Reads a built site: what its API reference pages hold, its search index, its sidebars and its
 // links. Shared by the engine's tests and the checks every site runs.
 //   bun scripts/built-site.ts public
-// prints the counts of a built site's reference pages, in sidebar order: the `pages` of a site's
-// reference.json. Build the pinned commit first (SITE=<site> REF=<commit> scripts/build.sh). It
-// only prints; the file is edited by hand.
+// prints what a site's files pin of its built reference pages: the counts per page, in sidebar
+// order (`pages` in its reference.json), and the label totals (in its site.test.ts). Build the
+// pinned commit first (SITE=<site> REF=<commit> scripts/build.sh). It only prints; the files are
+// edited by hand.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import type { PageCounts } from "./sites";
@@ -29,6 +30,15 @@ const read = (dir: string, path: string) =>
 /** A page's HTML without its comments. */
 export const withoutComments = (html: string) =>
   html.replace(/<!--[\s\S]*?-->/g, "");
+
+/** Go's and Goldmark's HTML escapes, undone. */
+export const unescapeHtml = (html: string) =>
+  html
+    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&quot;", '"')
+    .replaceAll("&amp;", "&");
 
 /** Page by page (its URL), the text of each search fragment, by `<anchor>#<title>`. */
 export function searchIndex(
@@ -57,10 +67,51 @@ export function sidebarList(html: string, cls: string): string {
   return "";
 }
 
+/** A page's desktop sidebar. */
+export const desktopSidebar = (html: string) =>
+  sidebarList(html, "hx:max-md:hidden");
+
 /** The site paths a page's desktop sidebar links, in order. */
 export function sidebarLinks(html: string): string[] {
-  const list = sidebarList(html, "hx:max-md:hidden");
-  return [...list.matchAll(/href="(\/[^"]*)"/g)].map(([, path = ""]) => path);
+  return [...desktopSidebar(html).matchAll(/href="(\/[^"]*)"/g)].map(
+    ([, path = ""]) => path,
+  );
+}
+
+/** A reference page's entries, in order, as `h2 #anchor name`. */
+export const pageEntries = (html: string) =>
+  [
+    ...html.matchAll(
+      /<h([23]) [^>]*?data-hextra-search-id="([^"]*)" class="vd-entry[^"]*">\s*<code>([^<]*)<\/code>/g,
+    ),
+  ].map(
+    ([, level, anchor, name = ""]) =>
+      `h${level} #${anchor} ${unescapeHtml(name)}`,
+  );
+
+/** The entries a reference page's desktop sidebar links, in order, as pageEntries gives them. */
+export const sidebarEntries = (html: string) =>
+  [
+    ...desktopSidebar(html).matchAll(
+      /<a href="#([^"]*)" class="vd-ref-entry( vd-ref-entry-sub)?"><code>([^<]*)<\/code>/g,
+    ),
+  ].map(
+    ([, anchor, sub, name = ""]) =>
+      `h${sub ? 3 : 2} #${anchor} ${unescapeHtml(name)}`,
+  );
+
+/**
+ * One entry of a reference page: its HTML from the heading with this anchor to the next h2 or h3.
+ * A check on a parameter reads it here, so another entry's parameter of that name doesn't count.
+ */
+export function entryHtml(html: string, anchor: string): string {
+  const entry = html
+    .split(/(?=<h[23] data-hextra-search-id=")/)
+    .find((part) =>
+      new RegExp(`^<h[23] data-hextra-search-id="${anchor}"`).test(part),
+    );
+  if (!entry) throw new Error(`no entry #${anchor}`);
+  return entry;
 }
 
 /** The built reference pages by their path under /reference/, the landing page left out. */
@@ -153,6 +204,20 @@ export function agentsBlock(dir: string): string {
   return end < 0 ? llms : llms.slice(0, end);
 }
 
+/** Where the site shows guides of its own: links on the homepage, and in the menus of a docs page
+ * and of a reference page, and the Guides group of llms.txt. */
+export const guides = (dir: string): string[] => [
+  ...["index.html", "get-started/index.html", "reference/index.html"].flatMap(
+    (path) =>
+      (read(dir, path).match(/href="\/guides[/"#?]/g) ?? []).map(
+        (link) => `${path}: ${link}`,
+      ),
+  ),
+  ...(read(dir, "llms.txt").match(/^## Guides$/gm) ?? []).map(
+    (heading) => `llms.txt: ${heading}`,
+  ),
+];
+
 /** Runs scripts/check-links.ts on a built site. */
 export function checkLinks(dir: string): { code: number; out: string } {
   const run = Bun.spawnSync(["bun", "scripts/check-links.ts", dir], {
@@ -180,11 +245,18 @@ if (import.meta.main) {
   const links = sidebarLinks(read(dir, `reference/${first}/index.html`));
   const place = (name: string) => links.indexOf(`/reference/${name}/`);
   names.sort((a, b) => place(a) - place(b));
-  console.log(
-    JSON.stringify(
-      Object.fromEntries(names.map((name) => [name, counts[name]])),
-      null,
-      2,
-    ),
+  const pages = Object.fromEntries(names.map((name) => [name, counts[name]]));
+  // as Biome formats them in a .ts file: quotes only where a key needs them
+  const totals = Object.entries(labelTotals(dir)).map(
+    ([label, total]) =>
+      `  ${/^\w+$/.test(label) ? label : JSON.stringify(label)}: ${total},\n`,
   );
+  console.log(`"pages" in the site's reference.json:
+
+${JSON.stringify(pages, null, 2)}
+
+the label totals in its site.test.ts:
+
+{
+${totals.join("")}}`);
 }

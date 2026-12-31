@@ -1,10 +1,11 @@
 // The checks every site runs on a real, pinned commit of its component. A site's test file is one
 // call, run by scripts/test-site.sh <site>:
-//   siteChecks("convex-example", ({ pub, dir }) => {
+//   siteChecks("convex-example", ({ line, pub, dir }) => {
+//     line("Examples for Convex, any shape.");
 //     test("what only this site has", () => expect(pub("index.html")).toContain("…"));
 //   });
 // The commit and the counts per reference page are in the site's reference.json, its pages in the
-// order of the reference sidebar. To record the counts of a new commit, build it and paste what
+// order of the reference sidebar. To move the pin, build the new commit and paste what
 // scripts/built-site.ts prints:
 //   SITE=<site> REF=<commit> scripts/build.sh && bun scripts/built-site.ts public
 import {
@@ -21,13 +22,17 @@ import {
   agentsBlock,
   checkLinks,
   countProblems,
+  desktopSidebar,
+  pageEntries,
   referenceCounts,
   runOnFragments,
+  sidebarEntries,
   sidebarLinks,
+  unescapeHtml,
   withoutComments,
 } from "./built-site";
 import { checkReference } from "./check-reference";
-import { parseReference, type Reference } from "./sites";
+import { listSites, parseReference, type Reference } from "./sites";
 import {
   copyShared,
   homeFrontMatter,
@@ -37,8 +42,19 @@ import {
   siteWords,
 } from "./test-helpers";
 
-/** The built site. Only for use inside a test: it is built after the tests are registered. */
+/** The built site. `pub` and `dir` are only for use inside a test: it is built after the tests are registered. */
 export type Built = {
+  /**
+   * The line the site opens with, full stop included: its headline, its homepage's title, its link
+   * preview and llms.txt must carry it. Written out here, as each of them is otherwise compared
+   * with the site's own files. Every site gives one, outside its tests.
+   */
+  line(words: string): void;
+  /**
+   * Another site that this one's homepage and text for agents name on purpose. Called outside the
+   * tests; any other site named there fails.
+   */
+  mentions(site: string): void;
   /** a built file's text, by its path in public/ */
   pub(path: string): string;
   /** the public/ folder it was built into */
@@ -75,15 +91,6 @@ function buildCommit(site: string, commit: string): string {
   return join(copy, "public");
 }
 
-/** Go's HTML escapes, undone. */
-const unescapeHtml = (html: string) =>
-  html
-    .replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
-    .replaceAll("&lt;", "<")
-    .replaceAll("&gt;", ">")
-    .replaceAll("&quot;", '"')
-    .replaceAll("&amp;", "&");
-
 /** The values of the page's `<meta>` tags called `name`. */
 const meta = (html: string, name: string) =>
   [
@@ -94,6 +101,33 @@ const meta = (html: string, name: string) =>
       ),
     ),
   ].map(([, content = ""]) => unescapeHtml(content).trim());
+
+/** Whether `text` has a site's name, as in its domain, repo and package, or as "Convex Example". */
+function names(text: string, site: string): boolean {
+  const words = site.split("-");
+  // the spaced form only in capitals: in small letters it can be plain words after "Convex"
+  const title = words.map((w) => w.charAt(0).toUpperCase() + w.slice(1));
+  const lower = text.toLowerCase();
+  return (
+    lower.includes(site) ||
+    lower.includes(words.join("_")) ||
+    text.includes(title.join(" "))
+  );
+}
+
+/** Each line of the site's homepage and text for agents that names one of `others`. */
+function namesOf(site: string, others: string[]): string[] {
+  const dir = join(root, "sites", site);
+  return ["agents.md", "home/_index.md"].flatMap((file) =>
+    readFileSync(join(dir, file), "utf8")
+      .split("\n")
+      .flatMap((text, i) =>
+        others
+          .filter((other) => names(text.replaceAll(site, ""), other))
+          .map((other) => `${file}:${i + 1}: ${other}`),
+      ),
+  );
+}
 
 /**
  * Builds the commit in sites/<site>/reference.json once and registers the checks every site must
@@ -111,8 +145,19 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
     let reference: Reference = { commit: "", pages: {} };
     let dir: string | undefined;
     let failure: Error | undefined;
+    let line: string | undefined;
+    const mentioned = new Set<string>();
+    /** whether `address` is one of a site named on purpose */
+    const intended = (address: string) =>
+      [...mentioned].some((name) => address.includes(name));
 
     const built: Built = {
+      line: (words) => {
+        line = words;
+      },
+      mentions: (name) => {
+        mentioned.add(name);
+      },
       pub: (path) => readFileSync(join(built.dir, path), "utf8"),
       get dir() {
         if (!dir)
@@ -178,6 +223,26 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       },
     );
 
+    check("each reference page's sidebar lists all its entries", () => {
+      for (const page of Object.keys(referenceCounts(built.dir))) {
+        const html = pub(`reference/${page}/index.html`);
+        expect([page, ...sidebarEntries(html)]).toEqual([
+          page,
+          ...pageEntries(html),
+        ]);
+      }
+    });
+
+    check("the sidebars call the reference API reference", () => {
+      const docs = desktopSidebar(pub("get-started/index.html"));
+      expect(docs).toMatch(
+        /href="\/reference\/"[^>]*>\s*<span[^>]*>API reference<\/span>/,
+      );
+      // a heading here, not a link
+      const reference = desktopSidebar(pub("reference/index.html"));
+      expect(reference).toMatch(/<span[^>]*>API reference<\/span>/);
+    });
+
     check("the reference pages have the reference layout", () => {
       expect(checkReference(built.dir)).toEqual([]);
     });
@@ -226,6 +291,40 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
       },
     );
 
+    check(
+      "the headline, the title, the link preview and llms.txt carry the line in the site's test",
+      () => {
+        if (!line)
+          throw new Error(
+            `sites/${site}/site.test.ts gives no line: call line("…") in siteChecks`,
+          );
+        const home = homepage();
+        const headlines = home.matchAll(/<h1[^>]*>([\s\S]*?)<\/h1>/g);
+        expect({
+          headline: [...headlines].map(([, text = ""]) =>
+            unescapeHtml(text).trim(),
+          ),
+          title: unescapeHtml(home.match(/<title>([^<]*)/)?.[1] ?? ""),
+          preview: meta(home, "og:image:alt"),
+          llms: pub("llms.txt")
+            .match(/^> .*/m)?.[0]
+            .slice(0, line.length + 2),
+        }).toEqual({
+          headline: [line],
+          title: `${site}: ${line.replace(/\.$/, "")}`,
+          preview: [`${site}: ${line}`],
+          llms: `> ${line}`,
+        });
+      },
+    );
+
+    check("the homepage and the text for agents name no other site", () => {
+      const others = listSites(root).filter(
+        (name) => name !== site && !mentioned.has(name),
+      );
+      expect(namesOf(site, others)).toEqual([]);
+    });
+
     check("the homepage links the live demo once, in a new tab", () => {
       const home = homepage();
       expect(home.match(/<a [^>]*>Live demo\s*<\/a>/g)).toEqual([
@@ -236,7 +335,8 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
         ),
       ]);
       // no other address of it, and no other site's demo
-      expect(home.match(/\bdemo\.[a-z0-9-]+\.dev[^"<\s]*/g)).toEqual([
+      const demos = home.match(/\bdemo\.[a-z0-9-]+\.dev[^"<\s]*/g) ?? [];
+      expect(demos.filter((demo) => !intended(demo))).toEqual([
         `demo.${domain}`,
       ]);
     });
@@ -251,7 +351,8 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
           ),
         ),
       ]);
-      expect(home.match(/npmjs\.com[^"<\s]*/g)).toEqual([
+      const packages = home.match(/npmjs\.com[^"<\s]*/g) ?? [];
+      expect(packages.filter((address) => !intended(address))).toEqual([
         `npmjs.com/package/${pkg}`,
       ]);
     });
@@ -264,7 +365,8 @@ export function siteChecks(site: string, own?: (built: Built) => void): void {
         const sites = agents.matchAll(
           /https?:\/\/(?:[a-z0-9-]+\.)*(convex-[a-z0-9-]+\.dev)\b/g,
         );
-        expect([...new Set([...sites].map(([, name]) => name))]).toEqual([
+        const domains = new Set([...sites].map(([, name = ""]) => name));
+        expect([...domains].filter((name) => !intended(name))).toEqual([
           domain,
         ]);
         expect(agents).not.toContain("{base}");

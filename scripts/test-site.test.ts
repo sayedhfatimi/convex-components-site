@@ -161,6 +161,8 @@ The client.
 ## \`closeExample\`
 
 Closes it.
+
+**See also:** [Set-up](../set-up.md).
 `,
   "docs/reference/mounting.md": `# Mounting
 
@@ -175,7 +177,7 @@ The default export.
 const PAGES: Record<string, PageCounts> = {
   client: {
     entries: 2,
-    labels: 1,
+    labels: 2,
     params: 1,
     defs: 0,
     defaults: 0,
@@ -193,11 +195,15 @@ const PAGES: Record<string, PageCounts> = {
 
 const DEMO = `{{< hextra/hero-button text="Live demo" link="https://demo.convex-example.dev" >}}`;
 const NPM = `<a class="vd-npm" href="https://www.npmjs.com/package/@sayedhfatimi/convex-example"><svg aria-hidden="true"></svg><span>@sayedhfatimi/convex-example on npm</span></a>`;
+const LINE = "Examples for Convex, any shape.";
+const HEADLINE = `{{< hextra/hero-headline >}}\n${LINE}\n{{< /hextra/hero-headline >}}`;
 const HOME = `---
-title: "convex-example: Examples for Convex"
+title: "convex-example: Examples for Convex, any shape"
 description: "The homepage's own description, with a \\"quote\\" & more."
 layout: hextra-home
 ---
+
+${HEADLINE}
 
 ${DEMO}
 
@@ -209,11 +215,15 @@ const CHECK = {
   counts:
     "the reference pages, and what each holds, are those in reference.json",
   order: "the reference sidebar lists the pages in the order of reference.json",
+  entries: "each reference page's sidebar lists all its entries",
+  section: "the sidebars call the reference API reference",
   layout: "the reference pages have the reference layout",
   search: "no reference entry's search fragment runs on into the next entry",
   links: "every internal link resolves",
   summary: "llms.txt opens with the site's own description",
   head: "the homepage's title, description and preview image are the site's own",
+  line: "the headline, the title, the link preview and llms.txt carry the line in the site's test",
+  names: "the homepage and the text for agents name no other site",
   demo: "the homepage links the live demo once, in a new tab",
   npm: "the homepage links the npm package once, with the npm mark",
   agents:
@@ -229,11 +239,15 @@ type Case = {
   /** files of the component's repo to add or replace */
   docs?: Files;
   reference?: unknown;
+  /** calls to add to the site's test file, inside siteChecks */
+  own?: string;
   /** the checks that fail, and what the output says */
   fails: string[];
   says?: string[];
 };
 
+const nav = `sites/${SITE}/nav.json`;
+const config = `sites/${SITE}/hugo.toml`;
 const home = `sites/${SITE}/home/_index.md`;
 const agents = `sites/${SITE}/agents.md`;
 /** An edit that puts `to` in place of `from`, which must be there. */
@@ -306,7 +320,7 @@ const CASES: Case[] = [
   {
     name: "another site's title",
     edit: { [home]: swap("convex-example: Examples", "convex-other: Others") },
-    fails: [CHECK.head],
+    fails: [CHECK.head, CHECK.line, CHECK.names],
     says: ["convex-other: Others for Convex"],
   },
   {
@@ -338,7 +352,7 @@ const CASES: Case[] = [
         "> Others for Convex.",
       ),
     },
-    fails: [CHECK.summary],
+    fails: [CHECK.summary, CHECK.line],
     says: ["> Others for Convex."],
   },
   {
@@ -362,7 +376,7 @@ const CASES: Case[] = [
   {
     name: "another site's demo",
     edit: { [home]: swap("demo.convex-example.dev", "demo.convex-other.dev") },
-    fails: [CHECK.demo],
+    fails: [CHECK.demo, CHECK.names],
   },
   {
     name: "no npm link",
@@ -377,18 +391,86 @@ const CASES: Case[] = [
         "@sayedhfatimi/convex-other`",
       ),
     },
-    fails: [CHECK.agents],
+    fails: [CHECK.agents, CHECK.names],
   },
   {
-    name: "a sibling's package named beside this one",
+    name: "a sibling's package in the text for agents",
     edit: { [agents]: add("It works with `@sayedhfatimi/convex-other`.") },
-    fails: [],
+    fails: [CHECK.names],
+    says: ["agents.md:3: convex-other"],
   },
   {
     name: "another site's address in the text for agents",
     edit: { [agents]: add("See https://convex-other.dev/reference/.") },
-    fails: [CHECK.agents],
+    fails: [CHECK.agents, CHECK.names],
     says: ["convex-other.dev"],
+  },
+  {
+    name: "a sibling's name or repo on the homepage, commented out or not",
+    edit: {
+      [home]: add(
+        `Like Convex Other.\n<!-- https://github.com/sayedhfatimi/convex-other -->`,
+      ),
+    },
+    fails: [CHECK.names],
+    says: [
+      "home/_index.md:15: convex-other",
+      "home/_index.md:16: convex-other",
+    ],
+  },
+  {
+    name: "a sibling named on purpose",
+    own: `built.mentions("convex-other");`,
+    edit: {
+      [home]: add(
+        `Like <a href="https://convex-other.dev">convex-other</a>: <a href="https://demo.convex-other.dev">demo</a>, <a href="https://www.npmjs.com/package/@sayedhfatimi/convex-other">npm</a>.`,
+      ),
+      [agents]: add(
+        "It works with `@sayedhfatimi/convex-other`, https://convex-other.dev/.",
+      ),
+    },
+    fails: [],
+  },
+  {
+    name: "a text that names no site, with words like one",
+    edit: { [home]: add("It gives Convex other shapes.") },
+    fails: [],
+  },
+  {
+    name: "a site that gives no line",
+    own: `built.line("");`,
+    fails: [CHECK.line],
+    says: [`sites/${SITE}/site.test.ts gives no line`],
+  },
+  {
+    name: "another tagline and description in the site's own files",
+    edit: {
+      [config]: (text) => text.replaceAll("Examples for Convex", "Others"),
+    },
+    fails: [CHECK.line],
+    says: ["convex-example: Others", "> Others"],
+  },
+  {
+    name: "another headline",
+    edit: { [home]: swap(HEADLINE, HEADLINE.replace("Examples", "Others")) },
+    fails: [CHECK.line],
+    says: ["Others for Convex, any shape."],
+  },
+  {
+    name: "a reference sidebar that leaves entries out",
+    edit: {
+      "layouts/_partials/reference/sidebar.html": swap(
+        `{{- range . }}\n              <li>`,
+        `{{- range first 1 . }}\n              <li>`,
+      ),
+    },
+    fails: [CHECK.entries],
+    says: ["h2 #closeexample closeExample"],
+  },
+  {
+    name: "another title for the reference in nav.json",
+    edit: { [nav]: swap(`"API reference"`, `"Exports"`) },
+    fails: [CHECK.section],
   },
   {
     name: "an example page that is not built",
@@ -399,7 +481,7 @@ const CASES: Case[] = [
   {
     name: "a docs page after a section",
     edit: {
-      [`sites/${SITE}/nav.json`]: (text) =>
+      [nav]: (text) =>
         JSON.stringify({
           ...JSON.parse(text),
           "late.md": { title: "Late", weight: 999 },
@@ -432,10 +514,13 @@ async function pooled<T>(items: T[], run: (item: T) => Promise<void>) {
 }
 
 describe("the checks every site runs", () => {
-  const ownTest = `import { expect, test } from "bun:test";
+  const ownTest = (own = "") => `import { expect, test } from "bun:test";
 import { siteChecks } from "../../scripts/site-checks";
 
-siteChecks("${SITE}", ({ pub }) => {
+siteChecks("${SITE}", (built) => {
+  const { pub } = built;
+  built.line("${LINE}");
+  ${own}
   test("own: a page can be read", () => {
     expect(pub("index.html")).toContain("<html");
   });
@@ -449,10 +534,12 @@ siteChecks("${SITE}", ({ pub }) => {
     repo: string,
     pages: unknown = PAGES,
     edit: Case["edit"] = {},
+    own?: string,
   ): string {
     const dir = checkout({
       [home]: HOME,
-      [`sites/${SITE}/site.test.ts`]: ownTest,
+      [`sites/${SITE}/site.test.ts`]: ownTest(own),
+      "sites/convex-other/nav.json": "{}", // a sibling: only its name matters
       [`sites/${SITE}/reference.json`]: JSON.stringify({
         commit: git(repo, "rev-parse", "HEAD").trim(),
         pages,
@@ -465,9 +552,9 @@ siteChecks("${SITE}", ({ pub }) => {
   }
 
   beforeAll(async () => {
-    await pooled(CASES, async ({ name, docs, reference, edit }) => {
+    await pooled(CASES, async ({ name, docs, reference, edit, own }) => {
       const repo = fixtureRepo({ ...DOCS, ...docs });
-      const dir = siteCheckout(repo, reference, edit);
+      const dir = siteCheckout(repo, reference, edit, own);
       results.set(name, await testSite(dir, [SITE], { REPO: repo }));
       kept = [...kept, ...readdirSync(join(dir, "public"))];
     });
@@ -562,13 +649,13 @@ import { siteChecks } from "../../scripts/site-checks";
 
   test("a test file that checks another site fails", async () => {
     const dir = siteCheckout(fixtureRepo(DOCS));
-    write(dir, { "sites/convex-copy/site.test.ts": ownTest });
+    write(dir, { "sites/convex-copy/site.test.ts": ownTest() });
     const { code, out } = await testSite(dir, ["convex-copy"]);
     expect(code).toBe(1);
     expect(out).toContain(`the tests of convex-copy check "${SITE}"`);
   });
 
-  test("built-site.ts prints the counts of a built site, in sidebar order", () => {
+  test("built-site.ts prints what the pins of a built site are: its counts, in sidebar order, and its label totals", () => {
     const repo = fixtureRepo(DOCS);
     const dir = siteCheckout(repo);
     const run = (...command: string[]) => {
@@ -588,6 +675,16 @@ import { siteChecks } from "../../scripts/site-checks";
     };
     run("scripts/build.sh");
     const printed = run("bun", "scripts/built-site.ts", "public");
-    expect(printed).toBe(`${JSON.stringify(PAGES, null, 2)}\n`);
+    expect(printed).toBe(`"pages" in the site's reference.json:
+
+${JSON.stringify(PAGES, null, 2)}
+
+the label totals in its site.test.ts:
+
+{
+  Parameters: 1,
+  "See also": 1,
+}
+`);
   }, 60_000);
 });

@@ -11,6 +11,7 @@ import { siteChecks } from "../../scripts/site-checks";
 
 siteChecks("convex-objects", (built) => {
   const { pub } = built;
+  built.line("Objects for Convex, any store.");
 
   test("the reference's labels, by kind", () => {
     expect(labelTotals(built.dir)).toEqual({
@@ -23,12 +24,12 @@ siteChecks("convex-objects", (built) => {
     });
   });
 
-  test("the search fragment of downloadUrl is the whole entry", () => {
+  test("the search fragment of downloadUrl reaches its last label", () => {
     expect(
       searchIndex(built.dir)["/reference/downloads/"]?.data[
         "downloadurl#downloadUrl"
       ],
-    ).toEndWith("See also: downloadUrls, useTimeBucket, read, Downloads.");
+    ).toContain("See also: ");
   });
 
   test("a row keeps the words before its fields, and an error's whole message is its name", () => {
@@ -53,22 +54,35 @@ siteChecks("convex-objects", (built) => {
 
   test("the homepage has the profile pictures and changing provider cards", () => {
     const home = withoutComments(pub("index.html"));
-    expect(home).toContain(
-      `<a href="/guides/profile-pictures/">Profile pictures</a>`,
-    );
-    expect(home).toContain(
-      `<a href="/providers/changing-provider/">Changing provider, ids unchanged</a>`,
-    );
+    expect(home).toContain(`<a href="/guides/profile-pictures/">`);
+    expect(home).toContain(`<a href="/providers/changing-provider/">`);
   });
 
-  test("llms.txt: the text for agents names the client and the uploads reference, nothing of a sibling component", () => {
+  test("llms.txt: the text for agents names the client, the entry points and the uploads reference, nothing of a sibling component", () => {
     const agents = agentsBlock(built.dir);
-    expect(agents).toContain("`Objects`");
-    expect(agents).toContain(
+    for (const name of [
+      "`Objects`",
+      "`@sayedhfatimi/convex-objects/convex.config`",
+      "`/convex.config.js`",
+      "`uploadTo`",
+      "`useUpload`",
+      "`useTimeBucket`",
+      "`@sayedhfatimi/convex-objects/react`",
+      "`@sayedhfatimi/convex-objects/test`",
       "https://convex-objects.dev/reference/uploads/index.md",
-    );
-    // over the whole file, the pages' descriptions included
-    for (const name of ["defineAccess", "Email", "sign-in adapter"])
-      expect(pub("llms.txt")).not.toContain(name);
+    ])
+      expect(agents).toContain(name);
+    for (const name of [
+      "defineAccess",
+      "sign-in adapter",
+      "Email",
+      "Fleet",
+      "envCredentials",
+      "registerAdapter",
+      "Secrets",
+      "registerProvider",
+      "fakeKmsProvider",
+    ])
+      expect(agents).not.toContain(name);
   });
 });

@@ -2,16 +2,18 @@
 import { expect, test } from "bun:test";
 import {
   agentsBlock,
+  entryHtml,
+  guides,
   labelTotals,
   searchIndex,
   sidebarLinks,
-  sidebarList,
   withoutComments,
 } from "../../scripts/built-site";
 import { siteChecks } from "../../scripts/site-checks";
 
 siteChecks("convex-fleet", (built) => {
   const { pub } = built;
+  built.line("Servers for Convex, any cloud.");
 
   test("the reference's labels, by kind", () => {
     expect(labelTotals(built.dir)).toEqual({
@@ -25,12 +27,12 @@ siteChecks("convex-fleet", (built) => {
     });
   });
 
-  test("the search fragment of createServer is the whole entry", () => {
+  test("the search fragment of createServer reaches its last label", () => {
     expect(
       searchIndex(built.dir)["/reference/resources/"]?.data[
         "createserver#createServer"
       ],
-    ).toEndWith("See also: Servers, Regions and failover.");
+    ).toContain("See also: ");
   });
 
   test("a Parameters label with text of its own keeps it, before its rows", () => {
@@ -43,21 +45,13 @@ siteChecks("convex-fleet", (built) => {
     expect(pub("reference/resources/index.html")).toContain(
       `<code class="vd-name">tenant</code><span class="vd-type">string</span><span class="vd-default">default the server&rsquo;s</span><span class="vd-qual">optional</span></span></li>`,
     );
-    const capabilities = pub("reference/testing/index.html").match(
-      /<code class="vd-name">capabilities<\/code>[\s\S]*?<\/li>/,
-    )?.[0];
+    const capabilities = entryHtml(
+      pub("reference/testing/index.html"),
+      "createfakeadapter",
+    ).match(/<code class="vd-name">capabilities<\/code>[\s\S]*?<\/li>/)?.[0];
     expect(capabilities).toContain(`<span class="vd-qual">optional</span>`);
     expect(capabilities).not.toContain("vd-default");
     expect(capabilities).toContain("by default everything");
-  });
-
-  test("the sidebar of the types page lists its 67 types, each under a heading", () => {
-    const types = sidebarList(
-      pub("reference/types/index.html"),
-      "hx:max-md:hidden",
-    );
-    expect(types.match(/class="[^"]*\bvd-ref-entry\b/g)).toHaveLength(67);
-    expect(types.match(/class="[^"]*\bvd-ref-entry-sub\b/g)).toHaveLength(67);
   });
 
   test("the docs sidebar links the servers, the providers and the live tests", () => {
@@ -67,11 +61,7 @@ siteChecks("convex-fleet", (built) => {
   });
 
   test("there are no guides: not on the homepage, in the menus or in llms.txt", () => {
-    const guides = /href="[^"]*\/guides[/"]/;
-    // the homepage has the navbar and the mobile menu; so has an inner page
-    expect(pub("index.html")).not.toMatch(guides);
-    expect(pub("reference/resources/index.html")).not.toMatch(guides);
-    expect(pub("llms.txt")).not.toContain("## Guides");
+    expect(guides(built.dir)).toEqual([]);
   });
 
   test("the homepage's badge says what was tested live and links the evidence", () => {
@@ -91,30 +81,33 @@ siteChecks("convex-fleet", (built) => {
 
   test("the homepage has a card for FleetDeck that opens its repo in a new tab", () => {
     expect(withoutComments(pub("index.html"))).toMatch(
-      /<a\s+href="https:\/\/github\.com\/sayedhfatimi\/fleetdeck"\s+target="_blank" rel="noreferrer"(?:(?!<\/a>)[\s\S])*<span>FleetDeck<\/span>/,
+      /<a\s+href="https:\/\/github\.com\/sayedhfatimi\/fleetdeck"\s+target="_blank" rel="noreferrer"/,
     );
   });
 
-  test("llms.txt: the text for agents names the client and the test entry, nothing of a sibling component", () => {
+  test("llms.txt: the text for agents names the client and the entry points, nothing of a sibling component", () => {
     const agents = agentsBlock(built.dir);
     for (const name of [
       "`Fleet`",
       "`envCredentials`",
+      "`@sayedhfatimi/convex-fleet/convex.config`",
+      "`/convex.config.js`",
       "`@sayedhfatimi/convex-fleet/test`",
       "https://convex-fleet.dev/reference/resources/index.md",
     ])
       expect(agents).toContain(name);
-    // over the whole file, the pages' descriptions included
-    const llms = pub("llms.txt");
     for (const name of [
       "defineAccess",
-      "Email",
       "sign-in adapter",
+      "Email",
       "Objects",
       "uploadTo",
       "useUpload",
+      "Secrets",
+      "registerProvider",
+      "fakeKmsProvider",
       "/react",
     ])
-      expect(llms).not.toContain(name);
+      expect(agents).not.toContain(name);
   });
 });

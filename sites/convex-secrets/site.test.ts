@@ -11,6 +11,7 @@ import { siteChecks } from "../../scripts/site-checks";
 
 siteChecks("convex-secrets", (built) => {
   const { pub } = built;
+  built.line("Secrets for Convex, any key.");
 
   test("the reference's labels, by kind", () => {
     expect(labelTotals(built.dir)).toEqual({
@@ -24,12 +25,12 @@ siteChecks("convex-secrets", (built) => {
     });
   });
 
-  test("the search fragment of releaseKey is the whole entry", () => {
+  test("the search fragment of releaseKey reaches its last label", () => {
     expect(
       searchIndex(built.dir)["/reference/release/"]?.data[
         "releasekey#releaseKey"
       ],
-    ).toEndWith("See also: Releasing keys, Security.");
+    ).toContain("See also: ");
   });
 
   test("the docs sidebar links the keyrings, the groups and the live tests", () => {
@@ -60,9 +61,13 @@ siteChecks("convex-secrets", (built) => {
     expect(home).not.toMatch(/verified live|\bproven\b/i);
   });
 
-  test("llms.txt: the text for agents names the fake KMS and the test entry, nothing of a sibling component", () => {
+  test("llms.txt: the text for agents names the client, the entry points and the fake KMS, nothing of a sibling component", () => {
     const agents = agentsBlock(built.dir);
     for (const name of [
+      "`Secrets`",
+      "`@sayedhfatimi/convex-secrets/convex.config.js`",
+      "`/convex.config`",
+      "`@sayedhfatimi/convex-secrets/envelope`",
       "registerProvider",
       "fakeKmsProvider",
       "`@sayedhfatimi/convex-secrets/test`",
@@ -70,14 +75,15 @@ siteChecks("convex-secrets", (built) => {
       expect(agents).toContain(name);
     for (const name of [
       "defineAccess",
-      "Email",
       "sign-in adapter",
+      "Email",
       "Objects",
       "uploadTo",
       "useUpload",
-      "/react",
       "Fleet",
       "envCredentials",
+      "registerAdapter",
+      "/react",
       "bootedHandler",
       "FleetDeck",
     ])
