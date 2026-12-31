@@ -20,7 +20,7 @@ afterAll(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "cs-site-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "site-test-"));
   temps.push(dir);
   return dir;
 }
@@ -277,6 +277,66 @@ describe("build", () => {
         "/llms*.txt\n  Content-Type: text/plain; charset=utf-8\n",
       );
       expect(headers).not.toContain("X-Robots-Tag");
+    },
+    { timeout: 60_000 },
+  );
+
+  test(
+    "every page names the component by the site's title and tagline, in a preview too",
+    () => {
+      const repo = fixtureRepo({
+        "docs/get-started/README.md": "# Get started\n\nInstall, then check.\n",
+        "docs/rotation.md":
+          "# Grants\n\nThe code is [`x.ts`](../example/convex/x.ts).\n",
+        "docs/reference/README.md": "# API reference\n\nThe exports.\n",
+        "docs/reference/mounting.md":
+          "# Mounting\n\nThe code is [`x.ts`](../../example/convex/x.ts).\n",
+      });
+      const config = readFileSync(join(root, "hugo.toml"), "utf8")
+        .replace(/^title = .*$/m, 'title = "convex-example"')
+        .replace(/^( *)tagline = .*$/m, '$1tagline = "Examples for Convex."');
+      const { code, out, site } = build(
+        {
+          CS_REF: "main",
+          CS_REPO: repo,
+          PREVIEW_BASE_URL: "https://preview.example.dev/",
+        },
+        { "hugo.toml": config },
+      );
+      expect(out).not.toContain("ERROR");
+      expect(code).toBe(0);
+      const pub = (path: string) =>
+        readFileSync(join(site, "public", path), "utf8");
+
+      const github = "https://github.com/sayedhfatimi/convex-example";
+      const commit = git(repo, "rev-parse", "HEAD").trim();
+      // Hextra's 404 page is its own document, without our head and footer
+      const pages = readdirSync(join(site, "public"), {
+        recursive: true,
+        encoding: "utf8",
+      }).filter((path) => path.endsWith(".html") && path !== "404.html");
+      expect(pages).toContain("index.html");
+      expect(pages).toContain("changelog/index.html");
+      expect(pages).toContain("reference/mounting/index.html");
+      for (const path of pages) {
+        const html = pub(path);
+        const alt = "convex-example: Examples for Convex.";
+        for (const part of [
+          `<meta property="og:image:alt" content="${alt}" />`,
+          `<meta name="twitter:image:alt" content="${alt}" />`,
+          `<a href="${github}/tree/main" target="_blank" rel="noreferrer">Docs for v9.9.9</a>`,
+          `· convex-example <a href="${github}/commit/${commit}"`,
+        ])
+          expect([path, part, html.includes(part)]).toEqual([path, part, true]);
+      }
+
+      // a link that leaves docs/, on a page and in both markdown copies
+      const file = `${github}/blob/main/example/convex/x.ts`;
+      for (const path of ["rotation", "reference/mounting"]) {
+        expect(pub(`${path}/index.html`)).toContain(`href="${file}"`);
+        expect(pub(`${path}/index.md`)).toContain(`](${file})`);
+      }
+      expect(pub("llms-full.txt").split(`](${file})`)).toHaveLength(3);
     },
     { timeout: 60_000 },
   );
@@ -712,8 +772,7 @@ describe("reference layout", () => {
     expect(llms.match(/^## Docs$/gm)).toHaveLength(1);
     expect(llms.match(/^## Guides$/gm)).toHaveLength(1);
     // nothing of the sibling sites' agent blocks, in this one (the docs themselves may name the
-    // siblings, as With the sibling components does; the desktop app's name is spelled in pieces:
-    // names.test.ts forbids it)
+    // siblings, as With the sibling components does)
     for (const name of [
       "defineAccess",
       "Email",
@@ -725,7 +784,7 @@ describe("reference layout", () => {
       "Fleet",
       "envCredentials",
       "bootedHandler",
-      ["Fleet", "Deck"].join(""),
+      "FleetDeck",
     ])
       expect(agents).not.toContain(name);
   });

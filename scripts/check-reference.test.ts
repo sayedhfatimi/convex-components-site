@@ -11,7 +11,7 @@ afterAll(() => {
 
 /** Writes `files` (path → contents) under a fresh temp dir and returns the dir. */
 function fixture(files: Record<string, string>): string {
-  const dir = mkdtempSync(join(tmpdir(), "cs-reference-test-"));
+  const dir = mkdtempSync(join(tmpdir(), "reference-test-"));
   temps.push(dir);
   for (const [path, contents] of Object.entries(files)) {
     mkdirSync(dirname(join(dir, path)), { recursive: true });

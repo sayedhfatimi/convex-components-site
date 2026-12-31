@@ -1,13 +1,14 @@
-{{- /* The footer on every page: which convex-secrets release these docs are for (data/build.json,
-       written by prepare-content.sh), when they were built, and from which commits; then the docs
-       for AI assistants (llms.txt, llms-full.txt), linked so AI browsers can find them. */ -}}
+{{- /* The footer on every page: which release of the component these docs are for
+       (data/build.json, written by prepare-content.sh), when they were built, and from which
+       commits; then the docs for AI assistants (llms.txt, llms-full.txt), linked so AI browsers
+       can find them. The component is the site's title, and so is its GitHub repository. */ -}}
 {{- with hugo.Data.build -}}
 <div class="vd-footer">
   <p>
-    <a href="https://github.com/sayedhfatimi/convex-secrets/tree/{{ .ref }}" target="_blank" rel="noreferrer">Docs for v{{ .version }}</a>
+    <a href="https://github.com/sayedhfatimi/{{ site.Title }}/tree/{{ .ref }}" target="_blank" rel="noreferrer">Docs for v{{ .version }}</a>
     · built {{ .builtAt }}
     <small class="vd-footer-commits">
-      · convex-secrets <a href="https://github.com/sayedhfatimi/convex-secrets/commit/{{ .commit }}" target="_blank" rel="noreferrer"><code>{{ substr .commit 0 7 }}</code></a>
+      · {{ site.Title }} <a href="https://github.com/sayedhfatimi/{{ site.Title }}/commit/{{ .commit }}" target="_blank" rel="noreferrer"><code>{{ substr .commit 0 7 }}</code></a>
       · site <code>{{ substr .siteCommit 0 7 }}</code>
     </small>
   </p>
