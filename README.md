@@ -20,11 +20,13 @@ Each folder in `sites/` is one site, and nothing else lists them. Every other na
 
 ## Build a site locally
 
-You need bun, git, jq, curl and, for the preview, Python 3. CI uses bun 1.4.5. `scripts/install-hugo.sh` installs the pinned Hugo for Linux on x86-64; on another system, install Hugo extended 0.171.0 yourself and have it on your `PATH`.
+You need bun (CI's version is in [`ci.yml`](.github/workflows/ci.yml)), git, jq, curl and, for the preview, Python 3.
+
+[`scripts/install-hugo.sh`](scripts/install-hugo.sh) installs the pinned Hugo for Linux on x86-64 only. On another system don't run it: it would put a Linux binary in `.bin/`, which `build.sh` prefers to any other. Install the extended Hugo of the version in that script yourself, and have it on your `PATH`.
 
 ```bash
 bun install --frozen-lockfile    # Biome and wrangler
-scripts/install-hugo.sh          # Hugo, into .bin/
+scripts/install-hugo.sh          # Hugo, into .bin/ (Linux on x86-64 only)
 
 export SITE=convex-email         # any folder in sites/
 REF="refs/tags/$(scripts/resolve-version.sh)" scripts/build.sh    # what production would deploy now
@@ -40,7 +42,7 @@ REF=main scripts/build.sh                                                  # unr
 REPO="$PWD/../convex-email" REF=refs/tags/v0.2.0 scripts/build.sh          # from a checkout beside this one
 ```
 
-To work on the layouts or the CSS, build once and then run Hugo's own server, which reloads as you edit. A plain `hugo server` fails, because the settings are split over three files. Keep `--renderToMemory`: without it Hugo overwrites `public/` with a development build. Changes in `sites/` and in the docs need a new build.
+To work on the layouts or the CSS, build once and then run Hugo's own server, which reloads as you edit. A plain `hugo server` fails, because the settings are split over three files. Keep `--renderToMemory`: without it Hugo overwrites `public/` with a development build. Changes in `sites/` and in the docs need a new build. Where Hugo is on your `PATH` instead of in `.bin/`, start the command with `hugo`.
 
 ```bash
 .bin/hugo server --renderToMemory --config "hugo.toml,sites/$SITE/hugo.toml,generated/hugo.toml"   # http://localhost:1313
@@ -74,8 +76,9 @@ The component's repo must be public and hold:
 
 - `package.json` with a `version`, and `CHANGELOG.md`;
 - `docs/get-started/README.md` and `docs/reference/README.md`, which the menu links, and the reference pages as `docs/reference/<page>.md`. `docs/README.md` is GitHub's index and is not published;
+- at least one page directly in `docs/`, such as `docs/limits.md`: these pages are the Docs group of `llms.txt`, and a test fails without one;
 - `docs/brand/` with the three files in the table above and `icon-512.png`, which becomes the favicons;
-- `docs/nav.json`: an entry for each page, keyed by its path under `docs/`. Keep the top-level pages together by weight, with no folder's pages between them, and below 1000, where the changelog is. Otherwise `llms.txt` gets two Docs groups and a test fails.
+- `docs/nav.json`: an entry for each page, keyed by its path under `docs/`. Keep the top-level pages together by weight, with no folder's pages between them, and below 1000, where the changelog is. Otherwise `llms.txt` gets two Docs groups, and the same test fails.
 
   ```json
   {
@@ -86,6 +89,8 @@ The component's repo must be public and hold:
   }
   ```
 
+A page's first paragraph becomes its description, in search results, in link previews and beside its link in `llms.txt`, so make it say what the page is about. Lines that are only an HTML comment are left out of the site, except in code blocks.
+
 The API reference gets its layout from how it is written: a heading that is only a code name (`` ## `send` ``) is an entry, `**Parameters:**` on its own line is a label, and `` - `to` (string), required. The address. `` is a row. [`reference/content.html`](layouts/_partials/reference/content.html) has the exact forms.
 
 ### 1. The site's folder
@@ -94,8 +99,8 @@ Create `sites/convex-<name>/`, most easily as a copy of another site's folder. I
 
 | File | What goes in it |
 |---|---|
-| `hugo.toml` | Exactly four values: `tagline`, `description`, `beaconToken` and the logo's `width` when it is 32 high. The beacon token is the one Cloudflare Web Analytics gives for the new domain; it isn't secret, since it ends up in every page. |
-| `home/_index.md` | The homepage. Its `title` starts with `convex-<name>: `. It links the demo once, with a "Live demo" button, and the npm package once, in the `vd-npm` link under the install command. |
+| `hugo.toml` | Exactly four values: `tagline` (in the preview image's alt text), `description` (the summary in `llms.txt`), `beaconToken` and the logo's `width` when it is 32 high. The beacon token is the one Cloudflare Web Analytics gives for the new domain; it isn't secret, since it ends up in every page. |
+| `home/_index.md` | The homepage. Its front matter needs a `title`, which starts with `convex-<name>: `, and a `description`, which search results and link previews show for the homepage. It links the demo once, with a "Live demo" button, and the npm package once, in the `vd-npm` link under the install command. |
 | `agents.md` | The paragraph for coding agents in `llms.txt`. Write the site's address as `{base}`, so that a preview links to itself. It must name the package in backticks and give an example page as `for example {base}reference/<page>/index.md`. |
 | `nav.json` | Only when the component has no `docs/nav.json`. |
 | `reference.json` | The pinned commit and what its reference pages hold: see step 2. |
@@ -107,9 +112,9 @@ import { siteChecks } from "../../scripts/site-checks";
 siteChecks("convex-<name>");
 ```
 
-No two sites may share a title, tagline, description or beacon token; a test compares them, so a value left over from the copy is caught.
+No two sites may share a title, a tagline, either description or a beacon token; a test compares them, so a value left over from the copy is caught.
 
-Two files outside the folder change too: add the name to `NAME` in [`scripts/neutral-names.test.ts`](scripts/neutral-names.test.ts), which keeps component names out of the shared files, and the site to the list at the top of this README.
+Add the site to the list at the top of this README too.
 
 ### 2. Pin a commit in `reference.json`
 
@@ -121,18 +126,33 @@ REF=<full commit> scripts/build.sh
 bun scripts/built-site.ts public
 ```
 
-[`scripts/built-site.ts`](scripts/built-site.ts) prints the counts per page, which go in `reference.json` as `pages`, beside `commit` with all 40 characters. It also prints how many of each label the reference has in total, which the other sites' own tests pin in `site.test.ts`. It changes no file. Compare the counts with the built pages before you trust them: the tests only show that they stay the same.
+[`scripts/built-site.ts`](scripts/built-site.ts) prints two things: the counts per page, which go in `reference.json` as `pages`, beside `commit` with all 40 characters; and how many of each label the reference has in total, which the other sites' own tests pin in `site.test.ts`. It changes no file. Compare the counts with the built pages before you trust them: the tests only show that they stay the same.
 
 ```json
 {
   "commit": "<full commit>",
   "pages": {
-    "client": { "entries": 3, "labels": 9, "params": 7, "defs": 2, "defaults": 1, "search": 4 }
+    "client": {
+      "entries": 3,
+      "labels": 9,
+      "params": 7,
+      "defs": 2,
+      "defaults": 1,
+      "search": 4
+    }
   }
 }
 ```
 
-Then run `scripts/test-site.sh "$SITE"` and `bun run check`, and open the pull request. CI finds the new folder by itself.
+Pasted text rarely has the layout Biome asks for, so format it before the checks:
+
+```bash
+bunx biome check --write sites
+scripts/test-site.sh "$SITE"
+bun run check
+```
+
+Then open the pull request. CI finds the new folder by itself.
 
 ### 3. The first deploy
 
@@ -141,6 +161,13 @@ Then run `scripts/test-site.sh "$SITE"` and `bun run check`, and open the pull r
 3. Once the pull request is merged and the component is on npm, run the deploy by hand: `gh workflow run deploy.yml -f site=convex-<name>`.
 4. In Cloudflare, attach `convex-<name>.dev` to the Worker, and check the live site.
 5. Add `convex-<name>` to `AUTO_DEPLOY_SITES`. Not before its domain serves the Worker: until then the live version never matches npm's, and every scheduled run would deploy again.
+
+   ```bash
+   gh api 'repos/{owner}/{repo}/actions/variables/AUTO_DEPLOY_SITES' --jq .value    # the present list
+   gh variable set AUTO_DEPLOY_SITES --body "<the present list> convex-<name>"
+   ```
+
+   `set` replaces the whole list. A site you leave out stops deploying by itself, and no run fails to say so. If the first command answers "Not Found", the variable doesn't exist yet and no site is listed: set it to the new name alone.
 
 ### When the component is not on npm yet
 
@@ -159,7 +186,9 @@ When a change to the layouts alters the counts on purpose, or the reference page
 
 ## How a deploy happens
 
-A component's release deploys its site with nothing to do here. [`deploy.yml`](.github/workflows/deploy.yml) decides which sites a run covers, and calls [`deploy-site.yml`](.github/workflows/deploy-site.yml) for each, side by side, so one site's failure never stops another.
+A component's release deploys its site with nothing to do here, with one exception: a release that adds a docs page, for a site that still has its titles in `sites/<site>/nav.json`. Until the page is in that file every deploy of the site fails, and it stays on the old version. Add the page there before the release; an entry whose page doesn't exist yet is skipped. When the component has its own `docs/nav.json`, the page and its entry ship in the same release.
+
+[`deploy.yml`](.github/workflows/deploy.yml) decides which sites a run covers, and calls [`deploy-site.yml`](.github/workflows/deploy-site.yml) for each, side by side, so one site's failure never stops another.
 
 | What starts it | Sites it covers |
 |---|---|
@@ -184,7 +213,7 @@ gh workflow run preview.yml -f site=convex-email -f ref=main   # preview unrelea
 
 **Previews.** [`preview.yml`](.github/workflows/preview.yml) builds any branch or tag of a component and uploads it without touching the live site. The address is in the job summary, and each site has one: the next preview replaces it. Anyone with the address can read it, but search engines are told not to index it. A preview always uses the site code on `main`, so check a layout change locally.
 
-**To roll a site back,** take it off `AUTO_DEPLOY_SITES` first, or the next scheduled run deploys npm's `latest` again. Then give its Worker an earlier version: `bunx wrangler rollback --name convex-email-site`.
+**To roll a site back,** take it off `AUTO_DEPLOY_SITES` first, or the next scheduled run or push can deploy over it. Then give its Worker an earlier version: `bunx wrangler rollback --name convex-email-site`. Put the site back on the list once the fault is fixed, or it gets no more updates.
 
 **The 60-day trap.** GitHub turns off scheduled workflows in a public repo after 60 days without activity in it, and releases of the components don't count. The sites then stop following npm, and no run fails to say so. Turn it on again with `gh workflow enable deploy.yml`, or in the Actions tab.
 
@@ -203,14 +232,13 @@ The settings a rebuilt repo needs:
 | `cloudflare-production` | Environment | Admits only the branch `main`. |
 | `CLOUDFLARE_API_TOKEN` | Secret of that environment, and nowhere else | A Cloudflare API token that can edit the sites' Workers and nothing more. It needs no access to the domains, because the Worker config names none. |
 | `CLOUDFLARE_ACCOUNT_ID` | Repository variable | The account the Workers are in. |
-| `AUTO_DEPLOY_SITES` | Repository variable | The sites that deploy by themselves. Leave it unset until the first site is ready: nothing deploys on a schedule or a push without it. |
+| `AUTO_DEPLOY_SITES` | Repository variable | The sites that deploy by themselves. Leave it unset at first: without it nothing deploys on a schedule or a push. Sites are added one at a time, as in [The first deploy](#3-the-first-deploy). |
 
 ```bash
 gh api -X PUT repos/{owner}/{repo}/environments/cloudflare-production --input - <<< '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}}'
 gh api -X POST repos/{owner}/{repo}/environments/cloudflare-production/deployment-branch-policies -f name=main
 gh secret set CLOUDFLARE_API_TOKEN --env cloudflare-production             # asks for the value
 gh variable set CLOUDFLARE_ACCOUNT_ID --body "<account id>"
-gh variable set AUTO_DEPLOY_SITES --body "convex-email convex-access"      # the whole list, each time
 ```
 
 **The token is never a repository secret.** Any workflow on any branch can read one of those, so a run started from an unmerged branch could deploy it. An environment's secret goes only to a job that names the environment, and this environment takes only runs from `main`.
@@ -243,6 +271,7 @@ Each change carries a `site:` marker. [`hextra-copies.test.ts`](scripts/hextra-c
 | `_partials/custom/head-end.html` | Theme colours, the preview image's size and alt text, a link to `llms.txt` and, in a production build, the analytics beacon. |
 | `_partials/custom/footer.html` | The version the docs are for, the build date, the two commits, and links to `llms.txt` and `llms-full.txt`. |
 | `page.markdown.md`, `section.markdown.md` | A markdown copy of each page at `<page>/index.md`, with absolute links. "Copy page" and AI tools read it. |
+| `home.llms.txt` | `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the site, the text for agents and a list of every page. In place of the theme's `llms.txt`. |
 
 ### Layouts Hextra doesn't have
 
@@ -253,7 +282,7 @@ Each change carries a `site:` marker. [`hextra-copies.test.ts`](scripts/hextra-c
 | `_partials/reference/content.html` | Turns a reference page's labels and lists into the reference layout. Other pages, and the markdown copies, are left as written. |
 | `_partials/reference/sidebar.html` | The reference's sidebar: a link back to the docs, the reference pages, and the entries of the open one. |
 | `_shortcodes/use-case.html` | A homepage card whose title links a page and whose text can hold links too. A card for a missing page fails the link check. |
-| `home.llms.txt`, `home.llmsfull.txt` | `/llms.txt` ([llmstxt.org](https://llmstxt.org)): the site, the text for agents and a list of every page. `/llms-full.txt`: every page in one file. |
+| `home.llmsfull.txt` | `/llms-full.txt`: every page's markdown in one file. |
 | `sitemap.xml` | Hugo's own sitemap template plus the two `llms` files. Copy it again when Hugo is upgraded. |
 | `robots.txt` | Allows everything and names the sitemap. |
 
