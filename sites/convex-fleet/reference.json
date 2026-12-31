@@ -1,0 +1,85 @@
+{
+  "commit": "c8db1d515ca2bf2334b73a828c474fb1fedc0d59",
+  "pages": {
+    "fleet-client": {
+      "entries": 12,
+      "labels": 19,
+      "params": 10,
+      "defs": 16,
+      "defaults": 3,
+      "search": 13
+    },
+    "mounting": {
+      "entries": 2,
+      "labels": 4,
+      "params": 1,
+      "defs": 0,
+      "defaults": 0,
+      "search": 3
+    },
+    "resources": {
+      "entries": 8,
+      "labels": 43,
+      "params": 43,
+      "defs": 25,
+      "defaults": 2,
+      "search": 9
+    },
+    "register": {
+      "entries": 5,
+      "labels": 28,
+      "params": 25,
+      "defs": 10,
+      "defaults": 0,
+      "search": 6
+    },
+    "background": {
+      "entries": 4,
+      "labels": 20,
+      "params": 4,
+      "defs": 2,
+      "defaults": 0,
+      "search": 5
+    },
+    "adoption": {
+      "entries": 2,
+      "labels": 10,
+      "params": 10,
+      "defs": 7,
+      "defaults": 0,
+      "search": 3
+    },
+    "catalog": {
+      "entries": 4,
+      "labels": 20,
+      "params": 10,
+      "defs": 1,
+      "defaults": 1,
+      "search": 5
+    },
+    "hooks": {
+      "entries": 7,
+      "labels": 24,
+      "params": 12,
+      "defs": 1,
+      "defaults": 0,
+      "search": 8
+    },
+    "types": {
+      "entries": 67,
+      "labels": 9,
+      "params": 0,
+      "defs": 11,
+      "defaults": 0,
+      "search": 79
+    },
+    "testing": {
+      "entries": 11,
+      "labels": 10,
+      "params": 10,
+      "defs": 6,
+      "defaults": 3,
+      "search": 12
+    }
+  }
+}

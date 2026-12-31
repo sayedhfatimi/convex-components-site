@@ -1,0 +1,10 @@
+# What convex-fleet.dev says of itself. Its name, addresses, brand files and menu follow from
+# this folder's name and the built docs (scripts/build.sh).
+[params]
+  # after the title in the link preview image's alt text
+  tagline = "Servers for Convex, any cloud."
+  description = "Servers for Convex, any cloud. Create, track and delete cloud servers and the resources around them on Hetzner, AWS, Vultr, Linode, DigitalOcean and Google Compute Engine."
+  # Cloudflare Web Analytics; not a secret, it is in the live pages' HTML
+  beaconToken = "bc509be2cf79416280359dbd376e6d8c"
+  [params.navbar.logo]
+    width = 139 # the lockup is 417.98×96, shown 32 high
