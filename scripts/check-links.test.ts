@@ -223,7 +223,7 @@ describe("build", () => {
       expect(data.commit).toMatch(/^[0-9a-f]{40}$/);
       expect(data.builtAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
 
-      // what deploy.yml compares with the live site, and the Workers headers file
+      // what deploy-site.yml compares with the live site, and the Workers headers file
       expect(pub("version.txt")).toBe("9.9.9\n");
       const headers = pub("_headers");
       expect(headers).toContain(

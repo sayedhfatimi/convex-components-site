@@ -108,7 +108,7 @@
   max-width: 100%;
 }
 
-/* ---- homepage (home/_index.md) and footer (layouts/_partials/custom/footer.html) ----
+/* ---- homepage (sites/<site>/home/_index.md) and footer (layouts/_partials/custom/footer.html) ----
    Rules for the same element run from low to high specificity (Biome's noDescendingSpecificity). */
 
 .vd-home {
