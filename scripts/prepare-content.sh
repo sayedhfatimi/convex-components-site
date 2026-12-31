@@ -1,25 +1,36 @@
 #!/usr/bin/env bash
-# Fills the Hugo inputs from the convex-secrets clone in src/ (never edits src/):
+# Fills the Hugo inputs from the component's clone in src/ (never edits src/) and the site's folder:
 #   content/            every docs/**/*.md except docs/README.md (GitHub's index) and docs/brand/;
 #                       README.md becomes _index.md; front matter {title, weight, editURL,
 #                       repoPath} from nav.json, keyed by the path under docs/, and description
-#                       from the page's first paragraph (see description). A page missing
-#                       from nav.json fails the build; a nav entry without a file is skipped.
+#                       from the page's first paragraph (see description). nav.json is
+#                       docs/nav.json when src/ has it, else sites/$SITE/nav.json. A page missing
+#                       from it fails the build; a nav entry without a file is skipped.
 #                       Lines that are only an HTML comment are dropped (see strip_comments).
-#   content/_index.md   the homepage, from home/_index.md when the site has one
+#   content/_index.md   the homepage, from sites/$SITE/home/_index.md
 #   content/changelog/  CHANGELOG.md, titled by its first `# heading`
 #   static/brand/       docs/brand/ (logos, icon, link previews)
 #   assets/brand/       icon-512.png again, for Hugo to resize into the favicons
 #   data/build.json     { ref, version (package.json at the ref), commit, siteCommit (this repo's
 #                       HEAD, "unknown" outside a git checkout of it), builtAt (UTC date) }
-#   CS_REF  the ref src/ was cloned at (required)
+# Everything above is removed first, so nothing of the last build, or of another site, is left.
+#   SITE  the site: a folder in sites/ (required)
+#   REF   the ref src/ was cloned at (required)
 set -euo pipefail
 cd "$(dirname "$0")/.."
-: "${CS_REF:?set CS_REF to the convex-secrets ref in src/}"
-EDIT_BASE="https://github.com/sayedhfatimi/convex-secrets/edit/main"
+. scripts/site.sh
+: "${REF:?set REF to the ref in src/}"
+EDIT_BASE="$REPO_URL/edit/main"
 
-rm -rf content static/brand assets/brand data/build.json
-mkdir -p content static/brand assets/brand data
+rm -rf content generated static/brand assets/brand data/build.json
+mkdir -p content generated static/brand assets/brand data
+
+nav=src/docs/nav.json
+[ -f "$nav" ] || nav="sites/$SITE/nav.json"
+if ! [ -f "$nav" ]; then
+  echo "error: no nav.json: neither docs/nav.json at $REF nor $nav exists" >&2
+  exit 1
+fi
 
 # front_matter <title> <weight> <repo path> <description>: YAML with JSON-quoted strings (valid
 # YAML). The description feeds <meta name="description"> and the link previews; without it Hextra
@@ -70,10 +81,10 @@ strip_comments() {
 missing=()
 while IFS= read -r -d '' file; do
   rel="${file#src/docs/}"
-  case "$rel" in README.md | brand/*) continue ;; esac
+  case "$rel" in README.md | nav.json | brand/*) continue ;; esac
   dest="content/$rel"
   if [[ "$rel" == *.md ]]; then
-    entry=$(jq -c --arg p "$rel" '.[$p] // empty' nav.json)
+    entry=$(jq -c --arg p "$rel" '.[$p] // empty' "$nav")
     if [ -z "$entry" ]; then
       missing+=("docs/$rel")
       continue
@@ -89,16 +100,16 @@ while IFS= read -r -d '' file; do
 done < <(find src/docs -type f -print0 | sort -z)
 
 if [ ${#missing[@]} -gt 0 ]; then
-  printf 'docs page(s) missing from nav.json (add a title and weight):\n' >&2
+  printf 'docs page(s) missing from %s (add a title and weight):\n' "${nav#src/}" >&2
   printf '  %s\n' "${missing[@]}" >&2
   exit 1
 fi
 
-[ -f home/_index.md ] && cp home/_index.md content/_index.md
+cp "sites/$SITE/home/_index.md" content/_index.md
 
 mkdir -p content/changelog
 changelog_title=$(grep -m1 -E '^# ' src/CHANGELOG.md | sed -E 's/^#[[:space:]]+//; s/[[:space:]]+$//' || true)
-{ front_matter "${changelog_title:-Changelog}" 1000 CHANGELOG.md "Every convex-secrets release and what changed."; strip_comments src/CHANGELOG.md; } > content/changelog/_index.md
+{ front_matter "${changelog_title:-Changelog}" 1000 CHANGELOG.md "Every $SITE release and what changed."; strip_comments src/CHANGELOG.md; } > content/changelog/_index.md
 
 [ -d src/docs/brand ] && find src/docs/brand -maxdepth 1 -type f ! -name '*.md' -exec cp {} static/brand/ \;
 [ -f src/docs/brand/icon-512.png ] && cp src/docs/brand/icon-512.png assets/brand/
@@ -109,8 +120,8 @@ site_commit=unknown
 if [ "$(git rev-parse --show-toplevel 2>/dev/null)" = "$(pwd -P)" ]; then
   site_commit=$(git rev-parse HEAD 2>/dev/null || echo unknown)
 fi
-jq -n --arg ref "$CS_REF" --arg version "$(jq -r .version src/package.json)" \
+jq -n --arg ref "$REF" --arg version "$(jq -r .version src/package.json)" \
   --arg commit "$(git -C src rev-parse HEAD)" --arg siteCommit "$site_commit" \
   --arg builtAt "$(date -u +%F)" \
   '{ref: $ref, version: $version, commit: $commit, siteCommit: $siteCommit, builtAt: $builtAt}' > data/build.json
-echo "prepared content from convex-secrets $CS_REF ($(git -C src rev-parse --short HEAD)): $(find content -name '*.md' | wc -l) pages"
+echo "prepared content from $SITE $REF ($(git -C src rev-parse --short HEAD)): $(find content -name '*.md' | wc -l) pages"

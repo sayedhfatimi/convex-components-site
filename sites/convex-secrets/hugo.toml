@@ -1,0 +1,8 @@
+# What convex-secrets.dev says of itself. Its name, addresses, brand files and menu follow from
+# this folder's name and the built docs (scripts/build.sh).
+[params]
+  # after the title in the link preview image's alt text
+  tagline = "Secrets for Convex, any key."
+  description = "Secrets for Convex, any key. A Convex component that stores encrypted secrets with envelope encryption, using an environment key or AWS KMS."
+  [params.navbar.logo]
+    width = 162 # the lockup is 486.31×96, shown 32 high
