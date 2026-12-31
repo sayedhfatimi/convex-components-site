@@ -15,7 +15,7 @@ const NAME = /convex-(email|access|objects|fleet|secrets)/i;
 const PREFIX = /(?:\b|\\b)(ce|ca|co|fl|cs)-/;
 
 /** files that still name convex-secrets */
-const EXEMPT = ["layouts/home.llms.txt"];
+const EXEMPT = [];
 
 /** Every shared file git doesn't ignore, tests excluded, committed or not. */
 function sharedFiles(): string[] {

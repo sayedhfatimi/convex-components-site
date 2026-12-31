@@ -9,6 +9,7 @@
 #                       Lines that are only an HTML comment are dropped (see strip_comments).
 #   content/_index.md   the homepage, from sites/$SITE/home/_index.md
 #   content/changelog/  CHANGELOG.md, titled by its first `# heading`
+#   generated/agents.md  the paragraph for agents in llms.txt, from sites/$SITE/agents.md
 #   static/brand/       docs/brand/ (logos, icon, link previews)
 #   assets/brand/       icon-512.png again, for Hugo to resize into the favicons
 #   data/build.json     { ref, version (package.json at the ref), commit, siteCommit (this repo's
@@ -106,6 +107,7 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 
 cp "sites/$SITE/home/_index.md" content/_index.md
+cp "sites/$SITE/agents.md" generated/agents.md
 
 mkdir -p content/changelog
 changelog_title=$(grep -m1 -E '^# ' src/CHANGELOG.md | sed -E 's/^#[[:space:]]+//; s/[[:space:]]+$//' || true)

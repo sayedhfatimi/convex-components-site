@@ -151,6 +151,7 @@ layout: hextra-home
 
 Examples.
 `,
+    [`sites/${name}/agents.md`]: `For agents: the package is \`@sayedhfatimi/${name}\`. {base}reference/ is the exact contract. Every page has a markdown copy, for example {base}reference/mounting/index.md.\n`,
     [`sites/${name}/nav.json`]: JSON.stringify(NAV),
   };
 }
@@ -845,7 +846,7 @@ describe("reference layout", () => {
       expect(docs).toContain(`href="${link}"`);
   });
 
-  test("the homepage and llms.txt: every link resolves, the demo opens in a new tab", () => {
+  test("the homepage and llms.txt: every link resolves, the demo opens in a new tab, the agents text is the site's own", () => {
     const links = checkLinks(join(built.site, "public"));
     expect(links.out).toStartWith("ok:");
     expect(links.code).toBe(0);
@@ -857,7 +858,16 @@ describe("reference layout", () => {
       /<a href="https:\/\/demo\.convex-example\.dev" class="not-prose [^"]*" target="_blank" rel="noreferrer">Live demo\s*<\/a>/,
     );
 
+    // the agent block: everything between the summary and the first section
     const llms = pub("llms.txt");
+    const agents = llms.slice(0, llms.indexOf("\n## "));
+    expect(agents).toContain(
+      "\n\nFor agents: the package is `@sayedhfatimi/convex-example`. https://convex-example.dev/reference/ is the exact contract. Every page has a markdown copy, for example https://convex-example.dev/reference/mounting/index.md.\n\n",
+    );
+    expect(
+      existsSync(join(built.site, "public/reference/mounting/index.md")),
+    ).toBe(true);
+    expect(llms).not.toContain("{base}");
     // every top-level page sorts before the first section after Get started: one Docs group
     expect(llms.match(/^## Docs$/gm)).toHaveLength(1);
     expect(llms.match(/^## Guides$/gm)).toHaveLength(1);
@@ -1437,6 +1447,7 @@ describe("SITE", () => {
       // leftovers a build that stopped half way could leave
       write(reused, {
         "content/grants.md": "---\ntitle: Stale\n---\n",
+        "generated/agents.md": "stale\n",
         "generated/hugo.toml": 'title = "stale"\n',
       });
 
@@ -1449,11 +1460,11 @@ describe("SITE", () => {
   );
 
   test(
-    "a site without a homepage fails the build, even after a site that has one",
+    "a site without agents.md or a homepage fails the build, even after a site that has them",
     () => {
       const other = "convex-other";
       const repo = fixtureRepo({ "docs/grants.md": "# Grants\n" });
-      for (const missing of ["home/_index.md"]) {
+      for (const missing of ["agents.md", "home/_index.md"]) {
         const files = siteFolder(other);
         delete files[`sites/${other}/${missing}`];
         const site = checkout(files);
@@ -1672,6 +1683,10 @@ describe("preview builds", () => {
       expect(grants).not.toContain("https://convex-example.dev/");
       const llms = pub("llms.txt");
       expect(llms).toContain(`${base}grants/index.md`);
+      expect(llms).toContain(`${base}reference/ is the exact contract`);
+      expect(llms).not.toContain("{base}");
+      const addresses = llms.match(/https?:\/\/[^\s)]+/g) ?? [];
+      expect(addresses.filter((url) => !url.startsWith(base))).toEqual([]);
       expect(pub("_headers")).toEndWith("/*\n  X-Robots-Tag: noindex\n");
       expect(pub("_headers")).toContain("/*.md\n");
     },
