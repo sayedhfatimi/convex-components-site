@@ -104,13 +104,17 @@ Create `sites/convex-<name>/`, most easily as a copy of another site's folder. I
 | `agents.md` | The paragraph for coding agents in `llms.txt`. Write the site's address as `{base}`, so that a preview links to itself. It must name the package in backticks and give an example page as `for example {base}reference/<page>/index.md`. |
 | `nav.json` | Only when the component has no `docs/nav.json`. |
 | `reference.json` | The pinned commit and what its reference pages hold: see step 2. |
-| `site.test.ts` | One call to `siteChecks`, below, which runs the checks every site shares. Checks that only this site needs go in its second argument, as in the other sites. |
+| `site.test.ts` | One call to `siteChecks`, below, which runs the checks every site shares, with the line the site opens with. Checks that only this site needs go in the same function, as in the other sites. |
 
 ```ts
 import { siteChecks } from "../../scripts/site-checks";
 
-siteChecks("convex-<name>");
+siteChecks("convex-<name>", ({ line }) => {
+  line("Widgets for Convex, any shape.");
+});
 ```
+
+The line, full stop included, is the homepage's headline and the site's `tagline`. The `description` in `hugo.toml` starts with it, and the homepage's `title` is `convex-<name>: ` and the line without its full stop. The homepage and `agents.md` may name another site only if the test file allows it with `mentions("convex-<other>")`.
 
 No two sites may share a title, a tagline, either description or a beacon token; a test compares them, so a value left over from the copy is caught.
 
